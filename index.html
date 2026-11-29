@@ -846,7 +846,10 @@ function askAllies(f,verb,go){
 }
 function peace(a,b){delete S.war[key(a,b)];S.truce[key(a,b)]=S.time+60;log("Paz entre "+nm(a)+" e "+w2(b)+". Trégua de 60 dias.")}
 function tgt(){return S.selR>=0?S.own[S.selR]:S.sel}
+function closePops(){["mu","rkp"].forEach(function(i){var e=$(i);if(e)e.hidden=true});cfGo=null;cfDecl=null;$("cf").hidden=true;if(S)S.hold=false}
+function warLost(f){if(capLost(f))return true;var n=0;for(var j=0;j<NR;j++)if(S.own[j]===f)n++;return n<C[f].nr*.7}
 function act(a,j){
+  if(a==="peace"&&!act.ok&&!FORCE){var f0=tgt();if(f0>=0){showCf("Propor paz a <b>"+C[f0].n+"</b>?","Se aceitarem, haverá uma trégua de 60 dias e vocês não poderão se atacar.","Propor paz",function(){act.ok=1;try{act(a,j)}finally{act.ok=0}});lastAk="";return}}
   if(MP&&MP.role==="guest"&&a!=="back"&&a!=="mv"){gAct(a,j);return}
   var wi=inAct;inAct=true;try{act0(a,j)}finally{inAct=wi}
   if(MP&&MP.flush)MP.flush()
@@ -868,7 +871,7 @@ function act0(a,j){
     else askAllies(f,"war",function(){declare(me,f);lastAk="";render()});
   }else if(a==="peace"){
     if(S.time-S.war[key(me,f)]<20)log(C[f].n+" recusou: a guerra começou há pouco tempo.");
-    else if(power(f)<power(me)*1.1||Math.random()<.25)peace(me,f);
+    else if(warLost(f)||power(f)<power(me)*1.1||Math.random()<.25)peace(me,f);
     else log(C[f].n+" recusou a paz.");
   }else if(a==="ally"){
     var need=[50,55,60][LVL()];
@@ -1199,7 +1202,7 @@ function tick(){
   render();
 }
 function end(win){
-  S.over=true;clearInterval(timer);var k=0;for(var q=0;q<NR;q++)if(S.own[q]===S.me)k++;
+  S.over=true;clearInterval(timer);closePops();var k=0;for(var q=0;q<NR;q++)if(S.own[q]===S.me)k++;
   $("ot").textContent=win?"Vitória!":"Derrota";
   $("od").textContent=(win?"Você conquistou "+MAPN+".":"Seu império caiu. Tente outra estratégia.")+" Tempo de jogo: "+Math.floor(S.time)+" dias. Regiões no fim: "+k+" de "+NR+".";
   $("ov").style.display="flex";
@@ -1381,7 +1384,7 @@ $("pause").onclick=function(){S.paused=!S.paused;this.textContent=S.paused?"Cont
 function reset(){
   if(MP){location.reload();return}
   clearInterval(timer);$("ov").style.display="none";$("menu").hidden=false;$("hud").hidden=true;$("pct").hidden=true;
-  $("pause").textContent="Pausar";$("pause").classList.remove("on");$("rkp").hidden=true;lastSel=-2;init();
+  $("pause").textContent="Pausar";$("pause").classList.remove("on");closePops();lastSel=-2;init();
 }
 $("quit").onclick=reset;$("again").onclick=reset;
 $("acts").addEventListener("click",function(e){var b=e.target.closest("button");if(b&&S.me>=0&&!S.over)act(b.dataset.a,+b.dataset.j)});
@@ -1531,9 +1534,9 @@ function gData(d){
     showProp(d.k,d.from,function(ok){MP.send({t:"propr",k:d.k,from:d.from,ok:ok})});
   }
 }
-function hostLeft(m){clearSess();clearInterval(timer);if(S)S.over=true;netShow("");$("ot").textContent="Conexão perdida";$("od").textContent=m||"O host saiu da partida.";$("ov").style.display="flex"}
+function hostLeft(m){clearSess();clearInterval(timer);if(S)S.over=true;closePops();netShow("");$("ot").textContent="Conexão perdida";$("od").textContent=m||"O host saiu da partida.";$("ov").style.display="flex"}
 function endMP(w){
-  clearSess();S.over=true;clearInterval(timer);
+  clearSess();S.over=true;clearInterval(timer);closePops();
   $("ot").textContent=w<0?"Fim de jogo":w===S.me?"Vitória!":"Derrota";
   $("od").textContent=(w<0?"Nenhum jogador sobrou.":w===S.me?"Você venceu a partida!":(S.pn&&S.pn[w]?S.pn[w]+" ("+C[w].n+")":C[w].n)+" venceu a partida.")+" Tempo de jogo: "+Math.floor(S.time)+" dias.";
   $("ov").style.display="flex";
