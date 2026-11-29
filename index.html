@@ -2099,7 +2099,11 @@ function msgOf(e){var m=(e&&e.body&&e.body.error&&e.body.error.message)||"";
 function idt(k,b){return jfetch("https://identitytoolkit.googleapis.com/v1/accounts:"+k+"?key="+encodeURIComponent(AUTH_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})}
 function store(j){AT=j.idToken;AX=Date.now()+(+j.expiresIn||3600)*1000;A.rt=j.refreshToken;lset(AK,A)}
 function setA(j,n){lset("imp_pend",null);A={u:n.toLowerCase(),n:n,uid:j.localId,rt:"",e:j.email||""};store(j)}
-function login(id,pw){var em=id.indexOf("@")>0;return idt("signInWithPassword",{email:em?id:id.toLowerCase()+"@imperio.app",password:pw,returnSecureToken:true}).then(function(j){setA(j,em?"":id)})}
+function mailOf(id){var lo=id.toLowerCase(),leg=lo+"@imperio.app";
+  if(id.indexOf("@")>0)return Promise.resolve({e:id,n:""});
+  if(!/^[A-Za-z0-9_]{3,14}$/.test(id))return Promise.reject({body:{error:{message:"INVALID_LOGIN"}}});
+  return jfetch(REPORT_DB+"/emails/"+lo+".json").then(function(e){return e?{e:e,n:""}:{e:leg,n:id}},function(){return{e:leg,n:id}})}
+function login(id,pw){return mailOf(id).then(function(r){return idt("signInWithPassword",{email:r.e,password:pw,returnSecureToken:true}).then(function(j){setA(j,r.n)})})}
 function signup(n,em,pw){return jfetch(REPORT_DB+"/names/"+n.toLowerCase()+".json").then(function(o){if(o)throw{body:{error:{message:"NAME_TAKEN"}}};return idt("signUp",{email:em,password:pw,returnSecureToken:true})})
   .then(function(j){setA(j,n);return idt("sendOobCode",{requestType:"VERIFY_EMAIL",idToken:j.idToken}).catch(function(){})})}
 function reauth(pw){return idt("signInWithPassword",{email:A.e,password:pw,returnSecureToken:true}).then(function(j){store(j);return j.idToken})}
@@ -2122,6 +2126,7 @@ function ensureU(){
     var n=dn();if(!n)throw new Error("noname");
     var d2=d&&d.n?d:{c:+lu.createdAt||Date.now()};
     return jfetch(REPORT_DB+"/names/"+n.toLowerCase()+".json").then(function(c){return c===A.uid?0:jfetch(REPORT_DB+"/names/"+n.toLowerCase()+".json?auth="+encodeURIComponent(t),{method:"PUT",body:JSON.stringify(A.uid)})})
+     .then(function(){var ne=A.e;if(!ne||/@imperio\.app$/i.test(ne))return;var eu=REPORT_DB+"/emails/"+n.toLowerCase()+".json";return jfetch(eu).then(function(c){return c===ne?0:jfetch(eu+"?auth="+encodeURIComponent(t),{method:"PUT",body:JSON.stringify(ne)})}).catch(function(){})})
      .then(function(){if(d2.n===n)return d2;d2.n=n;return jfetch(uurl(t),{method:"PUT",body:JSON.stringify(d2)}).then(function(){return d2})})})})
   .then(function(d){U=d;if(d.n&&A.n!==d.n){A.n=d.n;A.u=d.n.toLowerCase();lset(AK,A)}
     var k=skins().filter(function(x){return x[0]===d.s&&x[3](d.b||{},+d.w||0,+d.x||0)})[0];applySkin(k?k[0]:null);updAcb();setTimeout(function(){maybeAv();chkNew()},400);return d})}
@@ -2225,24 +2230,36 @@ function chkNew(){
 function mkEl(b){return function(t,h,c){var e=document.createElement(t);if(h!=null)e.innerHTML=h;if(c)e.className=c;b.appendChild(e);return e}}
 function form(b,title,ph,btn,fn){var el=mkEl(b);el("p","<b>"+title+"</b>");var ins=ph.map(function(x){var i=el("input");i.placeholder=x[0];if(x[1])i.type=x[1];return i});
   var m=el("p","");m.style.color="#ffd27a";var q=el("button",btn);q.className="primary";q.onclick=function(){m.textContent="Aguarde…";fn(ins.map(function(i){return i.value.trim()}),m)}}
-function loginForm(b){b.innerHTML="";var el=mkEl(b);
-  el("p","Entre com seu <b>e-mail</b>. Para criar uma conta, preencha também o nome de jogador.");
-  var pp=lget("imp_pend",null),pe=pp&&Date.now()-pp.t<864e5?pp.e:null;
-  if(pe){var np=el("p","");np.textContent="📧 Troca de e-mail pendente para "+pe+". Se já confirmou no e-mail, digite sua senha e toque em Entrar."}
-  var u=el("input");u.placeholder="E-mail";if(pe)u.value=pe;u.autocomplete="username";
-  var nm=el("input");nm.placeholder="Nome de jogador (só ao criar conta, 3-14)";nm.maxLength=14;
-  var w=el("input");w.type="password";w.placeholder="Senha (mín. 6)";w.autocomplete="current-password";
-  var m=el("p","");m.style.color="#ffd27a";var r=el("div","","lbr");
+function loginForm(b,mode){if(!mode){var pq=lget("imp_pend",null);mode=pq&&Date.now()-pq.t<864e5?"in":"up"}b.innerHTML="";var el=mkEl(b);
+  var tb=el("div","");tb.style.cssText="display:flex;gap:8px;margin-bottom:8px";
+  [["in","Entrar"],["up","Criar conta"]].forEach(function(x){var q=document.createElement("button");q.type="button";q.textContent=x[1];q.style.flex="1";if(x[0]===mode)q.className="primary";q.onclick=function(){loginForm(b,x[0])};tb.appendChild(q)});
+  var m,r;
   function ok(){return ensureU().catch(function(){}).then(function(){updAcb()})}
   function done(){ok().then(function(){gate();lbFlush();show()})}
-  function bt(t,f,c){var q=document.createElement("button");q.textContent=t;if(c)q.className=c;q.onclick=function(){m.textContent="Aguarde…";f()};r.appendChild(q)}
-  bt("Entrar",function(){if(!u.value.trim()){m.textContent="Digite seu e-mail.";return}login(u.value.trim(),w.value).then(done).catch(function(e){m.textContent=msgOf(e)})});
-  bt("Criar conta",function(){var n=nm.value.trim(),e=u.value.trim();
-    if(!/^[A-Za-z0-9_]{3,14}$/.test(n)||RES.indexOf(n.toLowerCase())>=0){m.textContent="Nome: 3 a 14 letras, números ou _ (sem acento).";return}
-    if(!/^\S+@\S+\.\S+$/.test(e)||/@imperio\.app$/i.test(e)){m.textContent="Use um e-mail válido.";return}
-    signup(n,e,w.value).then(done).catch(function(x){m.textContent=msgOf(x)})},"primary");
-  bt("Esqueci a senha",function(){var e=u.value.trim();if(e.indexOf("@")<1){m.textContent="Digite seu e-mail acima.";return}
-    idt("sendOobCode",{requestType:"PASSWORD_RESET",email:e}).then(function(){m.textContent="Se esse e-mail tiver conta, enviamos o link."}).catch(function(x){m.textContent=msgOf(x)})})}
+  function bt(t,f,c){var q=document.createElement("button");q.type="button";q.textContent=t;if(c)q.className=c;q.onclick=function(){m.textContent="Aguarde…";f()};r.appendChild(q)}
+  function inp(ph,ac,type){var i=el("input");i.placeholder=ph;i.autocomplete=ac;if(type)i.type=type;return i}
+  if(mode==="in"){
+    var pp=lget("imp_pend",null),pe=pp&&Date.now()-pp.t<864e5?pp.e:null;
+    if(pe){var np=el("p","");np.textContent="📧 Troca de e-mail pendente para "+pe+". Se já confirmou no e-mail, digite sua senha e toque em Entrar."}
+    var u=inp("E-mail ou nome de jogador","username");if(pe)u.value=pe;
+    var w=inp("Senha","current-password","password");
+    m=el("p","");m.style.color="#ffd27a";r=el("div","","lbr");
+    var go=function(){if(!u.value.trim()){m.textContent="Digite seu e-mail ou nome.";return}if(!w.value){m.textContent="Digite sua senha.";return}login(u.value.trim(),w.value).then(done).catch(function(e){m.textContent=msgOf(e)})};
+    w.onkeydown=u.onkeydown=function(ev){if(ev.key==="Enter"){m.textContent="Aguarde…";go()}};
+    bt("Entrar",go,"primary");
+    bt("Esqueci a senha",function(){var v=u.value.trim();if(!v){m.textContent="Digite seu e-mail ou nome acima.";return}
+      mailOf(v).then(function(x){return idt("sendOobCode",{requestType:"PASSWORD_RESET",email:x.e})}).then(function(){m.textContent="Se essa conta existir, enviamos o link para o e-mail dela."}).catch(function(x){m.textContent=msgOf(x)})})
+  }else{
+    var e=inp("E-mail","email");e.type="email";
+    var nm=inp("Nome de jogador (3-14)","nickname");nm.maxLength=14;
+    var w2=inp("Senha (mín. 6)","new-password","password");
+    m=el("p","");m.style.color="#ffd27a";r=el("div","","lbr");
+    bt("Criar conta",function(){var n=nm.value.trim(),em=e.value.trim();
+      if(!/^\S+@\S+\.\S+$/.test(em)||/@imperio\.app$/i.test(em)){m.textContent="Use um e-mail válido.";return}
+      if(!/^[A-Za-z0-9_]{3,14}$/.test(n)||RES.indexOf(n.toLowerCase())>=0){m.textContent="Nome: 3 a 14 letras, números ou _ (sem acento).";return}
+      if(w2.value.length<6){m.textContent="Senha muito curta (mínimo 6).";return}
+      signup(n,em,w2.value).then(done).catch(function(x){m.textContent=msgOf(x)})},"primary")
+  }}
 function viewData(uid){return uid&&uid!==A.uid?tok().then(function(t){return jfetch(uurl(t,uid))}):ensureU()}
 function sendReq(uid,m){tok().then(function(t){if(uid===A.uid)throw 0;return jfetch(REPORT_DB+"/req/"+uid+"/"+A.uid+".json?auth="+encodeURIComponent(t),{method:"PUT",body:JSON.stringify({n:dn()})})})
   .then(function(){m.textContent="Pedido enviado!"}).catch(function(){m.textContent="Não foi possível enviar o pedido."})}
