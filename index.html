@@ -2348,7 +2348,32 @@ function drawCf(){
   var st=el("p","Carregando…");ensureU().then(function(){st.textContent="E-mail: "+A.e+(A.v?" ✔ verificado":" (não verificado, confira sua caixa de entrada)")}).catch(function(){st.textContent="E-mail: "+(A.e||"—")});
   form(b,"Alterar senha",[["Senha atual","password"],["Nova senha (mín. 6)","password"]],"Salvar senha",function(v,m){chPass(v[0],v[1]).then(function(){m.textContent="Senha alterada ✔"}).catch(function(e){m.textContent=msgOf(e)})});
   form(b,"Alterar e-mail",[["Novo e-mail"],["Senha atual","password"]],"Salvar e-mail",function(v,m){emSave(v,m)});
-  var o=el("button","Sair da conta");o.onclick=logout}
+  var rw=el("div","");rw.style.cssText="display:flex;justify-content:space-between;gap:8px;margin-top:12px";
+  var o=document.createElement("button");o.type="button";o.textContent="Sair da conta";o.onclick=logout;rw.appendChild(o);
+  var dl=document.createElement("button");dl.type="button";dl.textContent="🗑 Deletar conta";dl.style.cssText="background:#c8372a;border-color:#c8372a;color:#fff";dl.onclick=function(){delAsk(b)};rw.appendChild(dl)}
+function delAcc(pw){var uid=A.uid,n=dn().toLowerCase(),q="";
+  return reauth(pw).then(function(t){q="?auth="+encodeURIComponent(t);
+    var D=function(x){return jfetch(REPORT_DB+x+".json"+q,{method:"DELETE"}).catch(function(){})},G=function(x){return jfetch(REPORT_DB+x+".json"+q).catch(function(){return null})},P=[];
+    ["f","n","d"].forEach(function(d){["europa","mundi","americas","africa","asia","brasil"].forEach(function(mp){P.push(D("/lb/"+d+"/"+mp+"/"+uid))})});
+    P.push(Promise.all([G("/friends/"+uid),G("/req/"+uid)]).then(function(r){var Q=[];
+      Object.keys(r[0]||{}).forEach(function(k){Q.push(D("/friends/"+uid+"/"+k),D("/friends/"+k+"/"+uid))});
+      Object.keys(r[1]||{}).forEach(function(k){Q.push(D("/req/"+uid+"/"+k))});return Promise.all(Q)}));
+    return Promise.all(P).then(function(){return D("/users/"+uid)}).then(function(){return D("/emails/"+n)}).then(function(){return D("/names/"+n)}).then(function(){return idt("delete",{idToken:t})})})
+  .then(function(){logout()})}
+function delAsk(b){b.innerHTML="";var el=mkEl(b);el("h2","🗑 Deletar conta");
+  el("p","Tem certeza? Isso apaga <b>para sempre</b> sua conta, perfil, ranking e amizades. Não dá para desfazer.");
+  var m=el("p","");m.style.color="#ffd27a";var r=el("div","","lbr");
+  function bt(t,f,st){var q=document.createElement("button");q.type="button";q.textContent=t;if(st)q.style.cssText=st;q.onclick=f;r.appendChild(q)}
+  bt("Cancelar",drawCf);
+  bt("Sim, deletar",function(){delPw(b)},"background:#c8372a;border-color:#c8372a;color:#fff")}
+function delPw(b){b.innerHTML="";var el=mkEl(b);el("h2","🗑 Confirme sua senha");
+  el("p","Para confirmar que é você, digite sua senha. Depois disso a conta será apagada na hora.");
+  var w=el("input");w.type="password";w.placeholder="Senha";w.autocomplete="current-password";
+  var m=el("p","");m.style.color="#ffd27a";var r=el("div","","lbr");
+  function bt(t,f,st){var q=document.createElement("button");q.type="button";q.textContent=t;if(st)q.style.cssText=st;q.onclick=f;r.appendChild(q);return q}
+  bt("Cancelar",drawCf);
+  var go=bt("Deletar definitivamente",function(){if(!w.value){m.textContent="Digite sua senha.";return}m.textContent="Aguarde…";go.disabled=true;
+    delAcc(w.value).catch(function(e){go.disabled=false;m.textContent=msgOf(e)})},"background:#c8372a;border-color:#c8372a;color:#fff")}
 var PT=0,PV=null,CB=0;
 function stopW(){clearInterval(PT);if(PV){document.removeEventListener("visibilitychange",PV);window.removeEventListener("focus",PV);PV=null}}
 function afterLogin(){return ensureU().catch(function(){}).then(function(){updAcb();gate();lbFlush();show()})}
