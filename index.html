@@ -77,8 +77,8 @@ html,body{height:100%;overflow:hidden}
 #log{position:absolute;left:12px;bottom:30px;max-width:min(380px,calc(100% - 24px));font-size:.85rem;color:#fff;pointer-events:none;z-index:2;min-height:0;margin:0}
 #log div,#log div:first-child{color:#fff;background:rgba(5,15,25,.6);padding:2px 8px;border-radius:4px;margin-top:3px;width:fit-content}
 #log div:first-child{font-weight:600}
-#reg path{fill:rgba(228,228,228,.34);stroke:rgba(var(--fg),.55);stroke-width:.4;cursor:pointer;fill-rule:evenodd}
-#reg path.gr.rs{fill:rgba(var(--fg),.6)}
+#reg path{fill:rgba(228,228,228,.34);stroke:rgba(255,255,255,.55);stroke-width:.4;cursor:pointer;fill-rule:evenodd}
+#reg path.gr.rs{fill:rgba(255,255,255,.6)}
 #reg path.cq{stroke:#fff;stroke-width:1.6}
 #reg path.ta{stroke:#ff6b5e;stroke-width:1.2}
 #reg path.rs{stroke:#ffd54a;stroke-width:2.2}
@@ -123,8 +123,8 @@ button.atk:hover,button.dip:hover,button.upg:hover,button.mov:hover{filter:brigh
 #rank li{font-size:1.02rem;padding:5px 0}
 #rank .pos{width:30px;text-align:center;flex:none}
 #theme{margin-right:6px}
-#reg path.cq{stroke:rgba(var(--fg),.8);stroke-width:.7}
-.hl{fill:rgba(var(--fg),.28)!important}
+#reg path.cq{stroke:rgba(255,255,255,.8);stroke-width:.7}
+.hl{fill:rgba(255,255,255,.28)!important}
 
 /* ================= MODO CELULAR (touch + paisagem) ================= */
 html{overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;height:100dvh}
@@ -1323,7 +1323,7 @@ function power(f){var t=0;for(var j=0;j<NR;j++)if(S.own[j]===f)t+=S.tr[j];return
 function nm(f){return !MP&&f===S.me?"Você":C[f].n}
 function w2(f){return !MP&&f===S.me?"você":C[f].n}
 function fp(p){return p<1?Math.round(p*1000)+" mil":(p<10?p.toFixed(2):p.toFixed(1)).replace(".",",")+" milhões"}
-function dl(a,b){var d=(a/b-1)*100;return " <small class='muted'>("+(d>=0?"+":"")+d.toFixed(1).replace(".",",")+"%)</small>"}
+function dlt(a,b){var d=(a/b-1)*100;return " <small class='muted'>("+(d>=0?"+":"")+d.toFixed(1).replace(".",",")+"%)</small>"}
 function fg(g){return g>=1000?(g/1000).toFixed(2).replace(".",",")+" tri":Math.round(g)+" bi"}
 function init(){
   resetCap();S={me:-1,own:[],tr:[],arm:[],ai:[],aggr:[],rel:[],cd:[],pop:[],gdp:[],rp:[],rg:[],att:{},hp:[],mv:-1,war:{},ally:{},truce:{},sel:-1,selR:-1,pct:.75,speed:1,paused:false,over:false,time:0,day:0,hold:false,ack:{},def:[],gue:[],nav:[],air:[],nf:[],af:[],base:[],bld:{},capt:{},chaos:[],helpCd:[],cq:[],pcd:{}};
@@ -1838,7 +1838,7 @@ function panel(){
   if(S.selR>=0){
     j=S.selR;var g=R[j];f=S.own[j];
     $("pn").textContent=g.n;
-    h="País: <b>"+C[g.f].n+"</b><br>Dono: <b>"+(f===me?"Você":C[f].n)+(f===g.f?"":" (conquistada)")+"</b><br>População (estim.): <b>"+fp(S.pop[j])+"</b>"+dl(S.pop[j],g.pop)+"<br>PIB (estim.): <b>US$ "+fg(S.gdp[j])+"</b>"+dl(S.gdp[j],g.gdp)+"<br>Tropas: <b>"+Math.floor(S.tr[j])+"</b> de "+cap(j)+" (+"+prod(j).toFixed(2)+"/dia)"+(S.att[j]?"<br>⚔ Batalha: atacantes <b>"+Math.floor(S.att[j].n)+"</b> ("+C[S.att[j].f].n+") × defensores <b>"+Math.floor(S.tr[j])+"</b> · controle <b>"+Math.round(Math.max(0,S.hp[j]))+"%</b>":"");
+    h="País: <b>"+C[g.f].n+"</b><br>Dono: <b>"+(f===me?"Você":C[f].n)+(f===g.f?"":" (conquistada)")+"</b><br>População (estim.): <b>"+fp(S.pop[j])+"</b>"+dlt(S.pop[j],g.pop)+"<br>PIB (estim.): <b>US$ "+fg(S.gdp[j])+"</b>"+dlt(S.gdp[j],g.gdp)+"<br>Tropas: <b>"+Math.floor(S.tr[j])+"</b> de "+cap(j)+" (+"+prod(j).toFixed(2)+"/dia)"+(S.att[j]?"<br>⚔ Batalha: atacantes <b>"+Math.floor(S.att[j].n)+"</b> ("+C[S.att[j].f].n+") × defensores <b>"+Math.floor(S.tr[j])+"</b> · controle <b>"+Math.round(Math.max(0,S.hp[j]))+"%</b>":"");
     if(CAPI[j]>=0){var cf0=CAPI[j];h+="<br>★ <b>Capital de "+(cf0===me?"seu país":C[cf0].n)+"</b>"+(S.def[cf0]?" · defesas nível <b>"+S.def[cf0]+"</b>/5":"")+(f!==cf0?" · <span style='color:#f85149'>ocupada</span>":"")}
     if(f!==me)h+="<br>Situação: <b>"+(atWar(me,f)?"Em guerra":allied(me,f)?"Aliado":"Paz")+"</b><br>Relações: <b>"+Math.round(S.rel[f])+"</b>/100";
     if($("pi")._h!==h){$("pi")._h=h;$("pi").innerHTML=h}
@@ -1866,7 +1866,7 @@ function panel(){
   for(j=0;j<NR;j++)if(R[j].f===i){ow[S.own[j]]=(ow[S.own[j]]||0)+1;pop+=S.pop[j];gdp+=S.gdp[j];tr+=S.tr[j]}
   var alv=!!ow[i],lst=Object.keys(ow).map(Number).sort(function(a,b){return ow[b]-ow[a]}).map(function(q){return (q===me?"Você":C[q].n)+" ("+ow[q]+")"}).join(", ");
   $("pn").textContent=c.n;
-  h="Capital: <b>"+c.cap+"</b><br>População: <b>"+fp(pop)+"</b>"+dl(pop,c.pop)+"<br>PIB: <b>US$ "+fg(gdp)+"</b>"+dl(gdp,c.gdp)+"<br>Regiões: <b>"+lst+"</b><br>Tropas no país: <b>"+Math.floor(tr)+"</b>";
+  h="Capital: <b>"+c.cap+"</b><br>População: <b>"+fp(pop)+"</b>"+dlt(pop,c.pop)+"<br>PIB: <b>US$ "+fg(gdp)+"</b>"+dlt(gdp,c.gdp)+"<br>Regiões: <b>"+lst+"</b><br>Tropas no país: <b>"+Math.floor(tr)+"</b>";
   if(alv){var cl0=capLost(i),cpt=S.capt[i];h+=cl0?"<br><span style='color:#f85149'><b>⚠ Capital perdida</b>: ataques quase impossíveis"+(cpt?" · capitula em <b>"+Math.max(1,Math.ceil(cpt.dl-S.time))+"</b> dias":"")+"</span>":(S.def[i]?"<br>Defesas da capital: nível <b>"+S.def[i]+"</b>/5":"")}
   if(alv&&i!==me)h+="<br>Situação: <b>"+(atWar(me,i)?"Em guerra":allied(me,i)?"Aliado":"Paz")+"</b><br>Relações: <b>"+Math.round(S.rel[i])+"</b>/100";
   if(!alv)h+="<br><i>O governo deste país foi eliminado.</i>";
