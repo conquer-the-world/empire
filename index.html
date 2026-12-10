@@ -901,6 +901,51 @@ body:has(#menu.hero:not([hidden])) #top{display:none}
     <div class="brand"><b>Empire Nations</b><span class="muted" id="hint"></span></div>
     <span class="sp"></span>
     <button id="fs" type="button" hidden aria-label="Tela cheia">⛶</button>
+    <button id="snd" type="button" aria-label="Sons" title="Efeitos sonoros">🔊</button><button id="mus" type="button" aria-label="Música" title="Música de fundo">🎵</button>
+    <script>
+(function(){
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+var ctx,on=ls("sfx")!=="0",mu=ls("mus")==="1",last={},mi=0,mt=null,mg=null,sg=null;
+function vl(k,d){var v=parseFloat(ls(k));return isFinite(v)?Math.min(1,Math.max(0,v)):d}
+var sv=vl("sfxv",1),mv=vl("musv",.8);
+function SG(c){if(!sg){sg=c.createGain();sg.gain.value=sv;sg.connect(c.destination)}return sg}
+function C(){if(!ctx){var A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ctx=new A()}if(ctx.state==="suspended")ctx.resume();return ctx}
+function T(c,f,d,ty,v,t,f2,dst){var o=c.createOscillator(),g=c.createGain();o.type=ty||"sine";o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(dst||SG(c));o.start(t);o.stop(t+d+.02)}
+function N(c,d,v,t,fc){var n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0),i;for(i=0;i<n;i++)a[i]=Math.random()*2-1;
+ var s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type="bandpass";f.frequency.value=fc||800;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);s.connect(f);f.connect(g);g.connect(SG(c));s.start(t)}
+function seq(c,t,notes,ty,d,v,gap){notes.forEach(function(f,i){T(c,f,d,ty,v,t+i*gap)})}
+var P={
+ click:function(c,t){T(c,660,.06,"square",.04,t,440)},
+ move:function(c,t){N(c,.18,.12,t,500);T(c,180,.16,"triangle",.07,t,260)},
+ war:function(c,t){T(c,110,.5,"sawtooth",.12,t,70);T(c,220,.35,"square",.05,t+.05,110);N(c,.3,.15,t,300)},
+ conq:function(c,t){seq(c,t,[523,659],"triangle",.14,.1,.09)},
+ cap:function(c,t){seq(c,t,[392,523,659,784],"square",.16,.07,.1)},
+ caplost:function(c,t){seq(c,t,[392,330,262,196],"sawtooth",.22,.08,.14)},
+ win:function(c,t){seq(c,t,[523,659,784,1047,784,1047],"triangle",.28,.12,.15)},
+ lose:function(c,t){seq(c,t,[392,349,311,262],"sawtooth",.45,.09,.3)}};
+var GAP={click:40,move:140,conq:100,cap:300,caplost:300,war:500};
+window.SFX={p:function(n){if(!on||!P[n])return;var now=Date.now();if(last[n]&&now-last[n]<(GAP[n]||0))return;last[n]=now;try{var c=C();if(c)P[n](c,c.currentTime+.01)}catch(e){}}};
+var CH=[[220,262,330],[175,220,262],[196,247,294],[165,208,247]];
+function bar(){if(!mu||!ctx)return;var c=ctx,t=c.currentTime+.05,ch=CH[mi%4];mi++;
+ ch.forEach(function(f,i){T(c,f/2,3.6,"sine",.05,t,0,mg);T(c,f,.5,"triangle",.035,t+i*.5+.4,0,mg);T(c,f*2,.4,"triangle",.02,t+i*.5+2,0,mg)})}
+function music(){if(mt){clearInterval(mt);mt=null}if(!mu)return;var c=C();if(!c)return;if(!mg){mg=c.createGain();mg.gain.value=mv;mg.connect(c.destination)}bar();mt=setInterval(bar,3600)}
+function ui(){var a=document.getElementById("snd"),b=document.getElementById("mus");if(a){a.textContent=on?"🔊":"🔇";a.style.opacity=on?1:.6}if(b){b.style.opacity=mu?1:.5;b.title=mu?"Música ligada":"Música desligada"}try{window.dispatchEvent(new Event("sfxcfg"))}catch(e){}}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button");if(!b)return;if(b.id==="snd"){on=!on;ls("sfx",on?"1":"0");ui();if(on)SFX.p("click");return}
+ if(b.id==="mus"){mu=!mu;ls("mus",mu?"1":"0");ui();music();return}SFX.p("click")},true);
+document.addEventListener("click",function(){if(mu&&!mt)music()},{once:true});
+ui();
+function hidden(){return ls("bgmute")!=="0"}
+document.addEventListener("visibilitychange",function(){if(!ctx)return;try{if(document.hidden&&hidden())ctx.suspend();else if(!document.hidden)ctx.resume()}catch(e){}});
+window.SFXCFG={get:function(){return{sv:sv,mv:mv,on:on,mu:mu}},
+ setSv:function(v){sv=v;ls("sfxv",String(v));if(sg)sg.gain.value=v},
+ setMv:function(v){mv=v;ls("musv",String(v));if(mg)mg.gain.value=v},
+ setOn:function(b){if(on!==b){on=b;ls("sfx",b?"1":"0");ui()}},
+ setMu:function(b){if(mu!==b){mu=b;ls("mus",b?"1":"0");ui();music()}},
+ level:function(){return on?sv:0},
+ test:function(){var o=on;on=true;SFX.p("conq");on=o}};
+})();
+</script>
     <button id="theme" type="button" aria-label="Alternar modo claro e escuro">🌙 Escuro</button>
     <div id="hud" hidden><strong id="cnt"></strong><span id="date" class="muted"></span>
       <button id="pause" type="button">Pausar</button>
@@ -1329,9 +1374,10 @@ function alive(){var o={};for(var j=0;j<NR;j++)o[S.own[j]]=1;return Object.keys(
 function power(f){var t=0;for(var j=0;j<NR;j++)if(S.own[j]===f)t+=S.tr[j];return t}
 function nm(f){return !MP&&f===S.me?"Você":C[f].n}
 function w2(f){return !MP&&f===S.me?"você":C[f].n}
-function fp(p){return p<1?Math.round(p*1000)+" mil":(p<10?p.toFixed(2):p.toFixed(1)).replace(".",",")+" milhões"}
-function dlp(a,b){var d=(a/b-1)*100;return " <small class='muted'>("+(d>=0?"+":"")+d.toFixed(1).replace(".",",")+"%)</small>"}
-function fg(g){return g>=1000?(g/1000).toFixed(2).replace(".",",")+" tri":Math.round(g)+" bi"}
+function DS(){return window.__loc==="en-US"?".":","}
+function fp(p){return p<1?Math.round(p*1000)+" mil":(p<10?p.toFixed(2):p.toFixed(1)).replace(".",DS())+" milhões"}
+function dlp(a,b){var d=(a/b-1)*100;return " <small class='muted'>("+(d>=0?"+":"")+d.toFixed(1).replace(".",DS())+"%)</small>"}
+function fg(g){return g>=1000?(g/1000).toFixed(2).replace(".",DS())+" tri":Math.round(g)+" bi"}
 function init(){
   S={me:-1,own:[],tr:[],arm:[],ai:[],aggr:[],rel:[],cd:[],pop:[],gdp:[],rp:[],rg:[],att:{},hp:[],mv:-1,war:{},ally:{},truce:{},sel:-1,selR:-1,pct:.75,speed:1,paused:false,over:false,time:0,day:0,hold:false,ack:{},def:[],gue:[],nav:[],air:[],nf:[],af:[],base:[],bld:{},capt:{},chaos:[],helpCd:[],cq:[],pcd:{}};
   var i,j;
@@ -1372,7 +1418,7 @@ function clickReg0(j){
 }
 function declare(a,b){
   if(atWar(a,b)||allied(a,b))return;
-  S.war[key(a,b)]=S.time;if(a===S.me&&S.st)S.st.wars++;
+  S.war[key(a,b)]=S.time;if(a===S.me||b===S.me)SFX.p("war");if(a===S.me&&S.st)S.st.wars++;
   log((!MP&&a===S.me?"Você":C[a].n)+" declarou guerra contra "+w2(b)+".");
   alive().forEach(function(g){
     if(g===a||g===b||isH(g))return;
@@ -1516,7 +1562,7 @@ function sendNav(f,a,b,p){
   if(capLost(f))p=Math.min(p,.15);
   var n=Math.floor(S.nf[f]*p);if(n<3){whyNot="Frota insuficiente.";return false}
   var d=Math.hypot(R[a].x-R[b].x,R[a].y-R[b].y),t=Math.max(1,d*SPD/55);
-  S.nf[f]-=n;S.arm.push({f:f,a:a,to:b,n:n,t:t,dur:t,type:"nav"});return true;
+  S.nf[f]-=n;S.arm.push({f:f,a:a,to:b,n:n,t:t,dur:t,type:"nav"});if(f===S.me)SFX.p("move");return true;
 }
 function sendAir(f,b,p){
   var o=S.own[b],a=airOrigin(f,b);if(a<0||o===f||!atWar(f,o))return false;
@@ -1524,7 +1570,7 @@ function sendAir(f,b,p){
   if(capLost(f))p=Math.min(p,.15);
   var n=Math.floor(S.af[f]*p);if(n<3){whyNot="Aviação insuficiente.";return false}
   var d=Math.hypot(R[a].x-R[b].x,R[a].y-R[b].y),t=Math.max(.4,d*SPD/160);
-  S.af[f]-=n;S.arm.push({f:f,a:a,to:b,n:n,t:t,dur:t,type:"air"});return true;
+  S.af[f]-=n;S.arm.push({f:f,a:a,to:b,n:n,t:t,dur:t,type:"air"});if(f===S.me)SFX.p("move");return true;
 }
 /* Frentes de combate abertas do país f, fora a do alvo 'to'; cm = regiões comprometidas nelas */
 function frontInfo(f,to){
@@ -1591,7 +1637,7 @@ function send(a,b,p,exp,hf){
   }
   var n=Math.floor(S.tr[a]*p);if(n<1)return false;
   var d=Math.hypot(R[a].x-R[b].x,R[a].y-R[b].y),t=Math.max(.6,d*SPD/100);
-  S.tr[a]-=n;S.arm.push({f:fa,a:a,to:b,n:n,t:t,dur:t,exp:!!exp,hf:hf});return true;
+  S.tr[a]-=n;S.arm.push({f:fa,a:a,to:b,n:n,t:t,dur:t,exp:!!exp,hf:hf});if(fa===S.me)SFX.p("move");return true;
 }
 function retreat(a){
   if(a.type==="nav"){S.nf[a.f]+=a.n;return}
@@ -1634,9 +1680,11 @@ function conquer(j,b){
   if(cf>=0&&cf===old&&b.f!==old){
     S.capt[old]={by:b.f,w:b.f,dl:S.time+(isH(old)?[120,90,60][LVL()]:30),t0:S.time,tot:(isH(old)?[120,90,60][LVL()]:30)};S.chaos[old]=S.time+20;
     for(q=0;q<NR;q++)if(S.own[q]===old)S.tr[q]*=.7;
+    if(b.f===S.me||old===S.me)SFX.p(old===S.me?"caplost":"cap");
     log(!MP&&old===S.me?"⚠ Você perdeu a capital! Retome-a em "+Math.round(S.capt[old].dl-S.time)+" dias ou seu país capitula. Seus ataques ficam quase impossíveis.":C[old].n+" perdeu a capital ("+R[j].n+") e capitula em "+Math.round(S.capt[old].tot)+" dias se não a retomar.");
   }else if(cf>=0&&b.f===cf&&old!==cf){delete S.capt[cf];S.chaos[cf]=0;log(!MP&&cf===S.me?"🎉 Você retomou a capital!":C[cf].n+" retomou a capital.")}
   else if(cf>=0&&b.f!==cf&&old!==cf){if(S.capt[cf])S.capt[cf].by=b.f;else if(atWar(b.f,cf)){var du=isH(cf)?[120,90,60][LVL()]:30;S.capt[cf]={by:b.f,w:b.f,dl:S.time+du,t0:S.time,tot:du};S.chaos[cf]=S.time+20;log(C[cf].n+" está com a capital ocupada e capitula em "+du+" dias se não a retomar.")}}
+  if(b.f===S.me)SFX.p("conq");
   if(!MP&&b.f===S.me)log("Você conquistou "+R[j].n+" ("+C[R[j].f].n+")!"+st);
   else if(!MP&&old===S.me)log("Você perdeu "+R[j].n+" para "+C[b.f].n+"."+st);
   else log(C[b.f].n+" conquistou "+R[j].n+".");
@@ -1766,7 +1814,7 @@ function tick(){
   render();
 }
 function end(win){
-  S.over=true;clearInterval(timer);closePops();var k=0;for(var q=0;q<NR;q++)if(S.own[q]===S.me)k++;
+  S.over=true;SFX.p(win?"win":"lose");clearInterval(timer);closePops();var k=0;for(var q=0;q<NR;q++)if(S.own[q]===S.me)k++;
   $("ot").textContent=win?"Vitória!":"Derrota";
   $("od").textContent=(win?"Você conquistou "+MAPN+".":"Seu império caiu. Tente outra estratégia.")+" Tempo de jogo: "+Math.floor(S.time)+" dias. Regiões no fim: "+k+" de "+NR+".";
   $("ov").style.display="flex";showStats(win,k);
@@ -1876,7 +1924,7 @@ function ranking(){
   var L=Object.keys(g).map(function(q){return g[q]}).sort(function(a,b){return b.n-a.n||b.a-a.a}),me=S.me,mi=-1,med=["🥇","🥈","🥉"];
   L.forEach(function(x,i){if(x.f===me)mi=i});
   var top=L.slice(0,6);if(mi>=6)top.push(L[mi]);
-  $("rank").innerHTML=top.map(function(x){var i=L.indexOf(x);return "<li"+(x.f===me?" class='me'":"")+"><span class='pos'>"+(i<3?med[i]:(i+1)+"º")+"</span><i style='background:"+col(x.f)+"'></i><span>"+fn(x.f)+": <b>"+x.n+(x.n===1?" país":" países")+"</b> · "+Math.round(x.a).toLocaleString("pt-BR")+" km²</span></li>"}).join("");
+  $("rank").innerHTML=top.map(function(x){var i=L.indexOf(x);return "<li"+(x.f===me?" class='me'":"")+"><span class='pos'>"+(i<3?med[i]:(i+1)+"º")+"</span><i style='background:"+col(x.f)+"'></i><span>"+fn(x.f)+": <b>"+x.n+(x.n===1?" país":" países")+"</b> · "+Math.round(x.a).toLocaleString(window.__loc||"pt-BR")+" km²</span></li>"}).join("");
 }
 function render(){
   if(NORENDER)return;
@@ -1993,7 +2041,7 @@ function mapThumb(id){var T=THUMBS[id],NSV="http://www.w3.org/2000/svg",s=docume
 function buildMs(){var g=$("ms-g");g.innerHTML="";
   MAPS.forEach(function(m){var b=document.createElement("button");b.type="button";b.className="mapb";
     b.appendChild(mapThumb(m.id));var t=document.createElement("span");t.textContent=m.n;b.appendChild(t);var dg=document.createElement("i");dg.className="mdif";dg.textContent=m.dif;dg.style.background=({"Fácil":"#2f9e5b","Média":"#d98a00","Difícil":"#d64533","Extrema":"#6a1b9a"})[m.dif]||"#555";b.appendChild(dg);var pl=document.createElement("span");pl.className="plays";pl.dataset.m=m.id;pl.textContent="Jogado 0 vezes!";b.appendChild(pl);
-    b.onclick=function(){try{window.__plays&&window.__plays.inc(m.id)}catch(e){}curMap=m.id;loadMap(m.id);$("ms").hidden=true;$("hint").textContent="Escolha seu país no mapa para começar."};
+    b.onclick=function(){try{window.__plays&&window.__plays.inc(m.id)}catch(e){}curMap=m.id;loadMap(m.id);$("ms").hidden=true;$("hint").textContent="Escolha seu "+UW()+" no mapa para começar.";try{window.tutAuto&&window.tutAuto()}catch(e){}};
     g.appendChild(b)})}
 buildMs();window.__maps=MAPS;
 $("go").onclick=function(){$("menu").hidden=true;$("ms").hidden=false;try{window.__plays&&window.__plays.refresh()}catch(e){}};
@@ -2100,7 +2148,7 @@ function gData(d){
 }
 function hostLeft(m){clearSess();clearInterval(timer);if(S)S.over=true;closePops();netShow("");$("ot").textContent="Conexão perdida";$("od").textContent=m||"O host saiu da partida.";$("ov").style.display="flex"}
 function endMP(w){
-  clearSess();S.over=true;clearInterval(timer);closePops();
+  clearSess();S.over=true;if(w>=0)SFX.p(w===S.me?"win":"lose");clearInterval(timer);closePops();
   $("ot").textContent=w<0?"Fim de jogo":w===S.me?"Vitória!":"Derrota";
   $("od").textContent=(w<0?"Nenhum jogador sobrou.":w===S.me?"Você venceu a partida!":(S.pn&&S.pn[w]?S.pn[w]+" ("+C[w].n+")":C[w].n)+" venceu a partida.")+" Tempo de jogo: "+Math.floor(S.time)+" dias.";
   $("ov").style.display="flex";
@@ -2538,11 +2586,11 @@ function showRevPick(){
     var b=document.createElement("button");b.type="button";b.textContent=C[x.c].n+" · "+x.n+" regiões · "+x.t+" tropas";b.style.cssText="padding:10px;text-align:left";
     b.onclick=function(){o.remove();if(MP&&MP.role==="host")MP.revive(S.me,x.c);else MP.send({t:"revpick",c:x.c})};ls.appendChild(b)});
   bx.appendChild(ls);var cl=document.createElement("button");cl.type="button";cl.textContent="Só assistir";cl.onclick=function(){o.remove()};bx.appendChild(cl);o.appendChild(bx);document.body.appendChild(o)}
-function beep(){try{var A=window.AudioContext||window.webkitAudioContext,a=new A(),o=a.createOscillator(),g=a.createGain();o.type="square";o.frequency.value=520;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();setTimeout(function(){o.frequency.value=380},180);setTimeout(function(){o.stop();a.close()},420)}catch(e){}}
+function beep(){try{var A=window.AudioContext||window.webkitAudioContext,a=new A(),o=a.createOscillator(),g=a.createGain();o.type="square";o.frequency.value=520;g.gain.value=.08*(window.SFXCFG?SFXCFG.level():1);o.connect(g);g.connect(a.destination);o.start();setTimeout(function(){o.frequency.value=380},180);setTimeout(function(){o.stop();a.close()},420)}catch(e){}}
 function warBanner(a){var d=document.createElement("div"),k=document.querySelectorAll(".wbn").length;d.className="wbn";
   d.textContent="⚔ "+(S&&S.pn&&S.pn[a]?S.pn[a]+" ("+C[a].n+")":C[a].n)+" declarou guerra contra você!";
   d.style.cssText="position:fixed;top:"+(14+k*10)+"%;left:50%;transform:translateX(-50%);z-index:99998;background:#b3261e;color:#fff;font:700 20px/1.3 sans-serif;padding:14px 22px;border-radius:12px;box-shadow:0 6px 28px #000a;border:2px solid #fff;text-align:center;max-width:90vw;cursor:pointer";
-  d.onclick=function(){d.remove()};document.body.appendChild(d);try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}beep();setTimeout(function(){d.remove()},9000)}
+  d.onclick=function(){d.remove()};document.body.appendChild(d);try{if(navigator.vibrate&&localStorage.getItem("vib")!=="0")navigator.vibrate([200,100,200])}catch(e){}beep();setTimeout(function(){d.remove()},9000)}
 function warAlert(a,b){if(a===b||!isH(b))return;if(MP&&MP.role==="host"&&b!==S.me)MP.toC(b,{t:"war",a:a});else warBanner(a)}
 function techLv(){var m=S.me;return (S.def[m]||0)+(S.gue[m]||0)+(S.nav[m]||0)+(S.air[m]||0)}
 function cnts(){var c=[],j;for(j=0;j<NR;j++)c[S.own[j]]=(c[S.own[j]]||0)+1;return c}
@@ -2607,7 +2655,7 @@ function local(){var a=lget(LK,null);return a||mem}
 function saveLocal(a){if(!lset(LK,a))mem=a}
 function readMap(){return lget(RK,null)||memRead}
 function setRead(id){var m=readMap();m[id]=1;if(!lset(RK,m))memRead=m}
-function fmt(ts){return new Date(ts).toLocaleString("pt-BR",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}
+function fmt(ts){return new Date(ts).toLocaleString(window.__loc||"pt-BR",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}
 function addLocal(r){var a=local().slice();a.push(r);saveLocal(a)}
 function jfetch(u,o){return fetch(u,o).then(function(r){return r.json().catch(function(){return null}).then(function(j){if(!r.ok){var e=new Error("http");e.status=r.status;e.body=j;throw e}return j})})}
 /* ----- login do dono (Firebase Authentication, só em memória) ----- */
@@ -3054,7 +3102,7 @@ function drawFr(){
 function drawCf(){
   var b=$("lb-acc");if(!A){loginForm(b);return}
   b.innerHTML="";
-  b.appendChild(H("div","pg-head","<div><h2>⚙ Configurações</h2><p>Gerencie sua conta, sua senha e seu e-mail.</p></div>"));
+  b.appendChild(H("div","pg-head","<div><h2>⚙ Configurações</h2><p>Gerencie som, tela, sua conta, senha e e-mail.</p></div>"));
   var side=H("aside","cf-side"),main=H("div","cf-main");b.appendChild(side);b.appendChild(main);
   var ac=H("div","cf-acct","<div class=\"cf-av\">👤</div><b class=\"cf-nm\"></b><span class=\"cf-em\">Carregando…</span><span class=\"cf-bd\"></span>");
   ac.querySelector(".cf-nm").textContent=dn();side.appendChild(ac);
@@ -3064,6 +3112,7 @@ function drawCf(){
   ensureU().then(fill).catch(fill);
   var lo=document.createElement("button");lo.type="button";lo.className="cf-out";lo.textContent="Sair da conta";lo.onclick=logout;side.appendChild(lo);
   (function(){var bx=H("div","cf-card","<h3>🎓 Tutorial</h3>"),l=document.createElement("label");l.style.cssText="display:flex;gap:8px;align-items:center;cursor:pointer";var c=document.createElement("input");c.type="checkbox";c.style.cssText="width:auto;margin:0";c.checked=!(window.tutIsOff&&window.tutIsOff());c.onchange=function(){window.tutOff&&window.tutOff(!c.checked)};l.appendChild(c);l.appendChild(document.createTextNode("Mostrar o tutorial ao iniciar uma partida"));bx.appendChild(l);main.appendChild(bx)})();
+  if(window.buildSettings){var sc=H("div","cf-card","<h3>🔊 Som, tela e opções</h3>");window.buildSettings(sc);main.appendChild(sc)}
   form(main,"🔑 Alterar senha",[["Senha atual","password"],["Nova senha (mín. 6)","password"]],"Salvar senha",function(v,m){chPass(v[0],v[1]).then(function(){m.textContent="Senha alterada ✔"}).catch(function(e){m.textContent=msgOf(e)})});
   form(main,"✉ Alterar e-mail",[["Novo e-mail"],["Senha atual","password"]],"Salvar e-mail",function(v,m){emSave(v,m)});
   var dz=H("div","cf-danger","<div><b>🗑 Deletar conta</b><p>Apaga para sempre sua conta, perfil, ranking e amizades. Não dá para desfazer.</p></div>");
@@ -3403,7 +3452,929 @@ var T=[
 ["Tutoriais desativados. Você pode reativá-los em Configurações da conta ou no botão 🎓 Guia.","Tutorials turned off. You can re-enable them in Account settings or with the 🎓 Guide button.","Tutoriales desactivados. Puedes reactivarlos en Configuración de la cuenta o con el botón 🎓 Guía."],
 ["Convidado","Guest","Invitado"],["Você","You","Tú"],["milhões","million","millones"],["Pular","Skip","Omitir"],["Próximo ›","Next ›","Siguiente ›"],["Entendi","Got it","Entendido"],[" de 5"," of 5"," de 5"],["Guia","Guide","Guía"],
 ["Para rever","To review","Para revisar"],
-["dias","days","días"],["dia","day","día"],["regiões","regions","regiones"]
+["dias","days","días"],["dia","day","día"],["regiões","regions","regiones"],
+/* extra */
+["Dono: ","Owner: ","Dueño: "],
+["Tropas: ","Troops: ","Tropas: "],
+["(conquistada)","(conquered)","(conquistada)"],
+["ocupada","occupied","ocupada"],
+["Em guerra","At war","En guerra"],
+["Aliado","Allied","Aliado"],
+["Paz","Peace","Paz"],
+["← Ver o país","← Back to country","← Volver al país"],
+["Exército + reforços","Army + reinforcements","Ejército + refuerzos"],
+["Exército (só por terra)","Army (land only)","Ejército (solo por tierra)"],
+["alvo sem litoral","target has no coast","objetivo sin litoral"],
+["libera no dia ","unlocks on day ","se desbloquea el día "],
+["construir na capital","build at the capital","construir en la capital"],
+["você sem litoral","you have no coast","sin litoral propio"],
+["sem rota","no route","sin ruta"],
+["Sem alcance: precisa de fronteira por terra, ⚓ marinha (litoral) ou ✈ aviação.","Out of reach: needs a land border, ⚓ navy (coast) or ✈ aviation.","Sin alcance: necesita frontera terrestre, ⚓ marina (litoral) o ✈ aviación."],
+["⚔ Em guerra: toque numa região inimiga e use Atacar. Com litoral: ⚓ marinha; ✈ aviação ataca de longe.","⚔ At war: tap an enemy region and use Attack. With a coast: ⚓ navy; ✈ aviation strikes from afar.","⚔ En guerra: toca una región enemiga y usa Atacar. Con litoral: ⚓ marina; ✈ la aviación ataca de lejos."],
+["Para atacar, toque numa região dele ao lado das suas.","To attack, tap one of its regions next to yours.","Para atacar, toca una región suya junto a las tuyas."],
+["👆 Toque num país vizinho e escolha ⚔ Declarar guerra ou 🤝 Propor aliança.","👆 Tap a neighboring country and choose ⚔ Declare war or 🤝 Propose alliance.","👆 Toca un país vecino y elige ⚔ Declarar guerra o 🤝 Proponer alianza."],
+["<br>⚔ Batalha: atacantes <b>","<br>⚔ Battle: attackers <b>","<br>⚔ Batalla: atacantes <b>"],
+[") × defensores <b>",") × defenders <b>",") × defensores <b>"],
+["</b> · controle <b>","</b> · control <b>","</b> · control <b>"],
+[" · defesas nível <b>"," · defenses level <b>"," · defensas nivel <b>"],
+["<br>Defesas da capital: nível <b>","<br>Capital defenses: level <b>","<br>Defensas de la capital: nivel <b>"],
+["⚠ Capital perdida","⚠ Capital lost","⚠ Capital perdida"],
+[": ataques quase impossíveis",": attacks nearly impossible",": ataques casi imposibles"],
+[" · capitula em <b>"," · capitulates in <b>"," · capitula en <b>"],
+["O governo deste país foi eliminado.","This country's government was eliminated.","El gobierno de este país fue eliminado."],
+["Capital: <b>","Capital: <b>","Capital: <b>"],
+["seu país","your country","tu país"],
+[" para fazer esse pedido a "," to make this request to "," para hacer esa petición a "],
+[" de novo."," again."," de nuevo."],
+["Aguarde ","Wait ","Espera "],
+["você","you","tú"],
+[" (relações baixas)."," (low relations)."," (relaciones bajas)."],
+["Se você declarar guerra, ","If you declare war, ","Si declaras la guerra, "],
+[" entrarão"," will join"," entrarán"],
+[" entrará"," will join"," entrará"],
+[" na guerra contra você."," the war against you."," en la guerra contra ti."],
+["Paz entre ","Peace between ","Paz entre "],
+[". Trégua de 60 dias.",". 60-day truce.",". Tregua de 60 días."],
+["Há uma trégua em vigor com ","There is a truce in force with ","Hay una tregua vigente con "],
+[" recusou: a guerra começou há pouco tempo."," refused: the war started only recently."," rechazó: la guerra empezó hace poco."],
+[" recusou a paz."," refused peace."," rechazó la paz."],
+[" recusou a aliança (relações "," refused the alliance (relations "," rechazó la alianza (relaciones "],
+["). Melhore as relações primeiro.","). Improve relations first.","). Mejora primero las relaciones."],
+[". Nova aliança só daqui a 60 dias.",". A new alliance is only possible in 60 days.",". Una nueva alianza solo dentro de 60 días."],
+["Aguarde para tentar melhorar as relações de novo.","Wait before trying to improve relations again.","Espera para volver a intentar mejorar las relaciones."],
+["💬 As relações com ","💬 Relations with ","💬 Las relaciones con "],
+[" melhoraram ("," improved ("," mejoraron ("],
+["Essa região não faz fronteira por terra com você. Para ilhas e outros lados do mar, use ⚓ marinha ou ✈ aviação.","This region doesn't share a land border with you. For islands and across the sea, use ⚓ navy or ✈ aviation.","Esta región no tiene frontera terrestre contigo. Para islas y al otro lado del mar, usa ⚓ marina o ✈ aviación."],
+["⚔ Exército enviado contra ","⚔ Army sent against ","⚔ Ejército enviado contra "],
+["Nenhuma tropa disponível na fronteira.","No troops available at the border.","No hay tropas disponibles en la frontera."],
+["⚔ Ataque com reforços: ","⚔ Attack with reinforcements: ","⚔ Ataque con refuerzos: "],
+[" regiões enviaram tropas contra "," regions sent troops against "," regiones enviaron tropas contra "],
+["Nenhuma tropa disponível.","No troops available.","No hay tropas disponibles."],
+["⚓ Frota a caminho de ","⚓ Fleet on its way to ","⚓ Flota en camino a "],
+["Frota insuficiente.","Not enough fleet.","Flota insuficiente."],
+[" aviões perdidos."," planes lost."," aviones perdidos."],
+[" defensores eliminados; "," defenders eliminated; "," defensores eliminados; "],
+["🤝 Aliança formada entre ","🤝 Alliance formed between ","🤝 Alianza formada entre "],
+["Aguarde a resposta da proposta anterior.","Wait for the reply to the previous proposal.","Espera la respuesta a la propuesta anterior."],
+["📨 Proposta de ","📨 Proposal of ","📨 Propuesta de "],
+[" enviada a "," sent to "," enviada a "],
+[" recusou "," refused "," rechazó "],
+["a paz","peace","la paz"],
+["a aliança","the alliance","la alianza"],
+["paz","peace","paz"],
+["aliança","alliance","alianza"],
+[" não aceita: a guerra começou há pouco tempo."," does not accept: the war started only recently."," no acepta: la guerra empezó hace poco."],
+["Não dá para aliar-se durante uma guerra entre vocês.","You can't ally during a war between you.","No se puede formar una alianza durante una guerra entre ustedes."],
+["Entre jogadores não há \"melhorar relações\": proponha aliança ou paz.","Between players there is no \"improve relations\": propose an alliance or peace.","Entre jugadores no existe \"mejorar relaciones\": propón alianza o paz."],
+["Destino inválido para essas tropas.","Invalid destination for these troops.","Destino no válido para estas tropas."],
+[" declarou guerra contra você!"," declared war on you!"," te declaró la guerra."],
+[" tomou "," took "," tomó "],
+[" e entregou o território a "," and handed the territory over to "," y entregó el territorio a "],
+[" conquistou "," conquered "," conquistó "],
+["Você perdeu ","You lost ","Perdiste "],
+[" enviou tropas para ajudar "," sent troops to help "," envió tropas para ayudar a "],
+[" enviou tropas para atacar com "," sent troops to attack with "," envió tropas para atacar con "],
+["Partida multiplayer iniciada! ","Multiplayer match started! ","¡Partida multijugador iniciada! "],
+[": obras iniciadas (nível ",": construction started (level ",": obras iniciadas (nivel "],
+[" dias)."," days)."," días)."],
+["Você não controla nenhum litoral. Conquiste uma região costeira para evoluir a marinha.","You don't control any coastline. Conquer a coastal region to upgrade the navy.","No controlas ningún litoral. Conquista una región costera para mejorar la marina."],
+["Disponível a partir do dia ","Available from day ","Disponible a partir del día "],
+[" e o país precisa manter o exército."," and the country must keep its army."," y el país debe mantener su ejército."],
+[" nível "," level "," nivel "],
+[" → nível "," → level "," → nivel "],
+[" concluída!"," completed!"," ¡completada!"],
+[": faltam ",": only ",": faltan "],
+[" · faltam <b>"," · remaining <b>"," · faltan <b>"],
+["Sem a capital seu país está em caos e não consegue atacar agora.","Without its capital your country is in chaos and cannot attack right now.","Sin la capital tu país está en caos y no puede atacar ahora."],
+["⚠ Você perdeu a capital! Retome-a em ","⚠ You lost your capital! Retake it within ","⚠ ¡Perdiste la capital! Recupérala en "],
+[" perdeu a capital ("," lost its capital ("," perdió la capital ("],
+["🎉 Você retomou a capital!","🎉 You retook your capital!","🎉 ¡Recuperaste la capital!"],
+[" retomou a capital."," retook the capital."," recuperó la capital."],
+[" está com a capital ocupada e capitula em "," has its capital occupied and capitulates in "," tiene la capital ocupada y capitula en "],
+["Fortificar capital","Fortify capital","Fortificar capital"],
+[": precisa controlar uma região costeira</span>",": needs to control a coastal region</span>",": necesita controlar una región costera</span>"],
+["Retome a capital para melhorar suas defesas.","Retake the capital to improve your defenses.","Recupera la capital para mejorar tus defensas."],
+["★ Melhorias da capital: custam tropas e levam tempo.","★ Capital upgrades: cost troops and take time.","★ Mejoras de la capital: cuestan tropas y llevan tiempo."],
+["⚓ Sem litoral: sua frota fica parada até você conquistar uma região costeira.","⚓ No coast: your fleet stays idle until you conquer a coastal region.","⚓ Sin litoral: tu flota queda parada hasta que conquistes una región costera."],
+["Sua marinha está em obras: faltam ","Your navy is under construction: remaining ","Tu marina está en obras: faltan "],
+[". Depois, toque na sua capital ★ e use \"Melhorar marinha\".",". Then tap your capital ★ and use \"Upgrade navy\".",". Después, toca tu capital ★ y usa \"Mejorar marina\"."],
+["Você ainda não tem marinha. Toque na sua capital ★ (no mapa) e use \"Melhorar marinha\".","You don't have a navy yet. Tap your capital ★ (on the map) and use \"Upgrade navy\".","Aún no tienes marina. Toca tu capital ★ (en el mapa) y usa \"Mejorar marina\"."],
+["Você não controla nenhum litoral. Conquiste uma região costeira para usar sua marinha (dá para construí-la na capital mesmo sem litoral).","You don't control any coastline. Conquer a coastal region to use your navy (you can still build it at the capital without a coast).","No controlas ningún litoral. Conquista una región costera para usar tu marina (puedes construirla en la capital aunque no tengas litoral)."],
+["Nenhuma rota naval chega até essa região (longe demais ou bloqueada por terra).","No naval route reaches this region (too far or blocked by land).","Ninguna ruta naval llega a esta región (demasiado lejos o bloqueada por tierra)."],
+["Sua aviação está em obras: faltam ","Your aviation is under construction: remaining ","Tu aviación está en obras: faltan "],
+[". Depois, toque na sua capital ★ e use \"Melhorar aviação\".",". Then tap your capital ★ and use \"Upgrade aviation\".",". Después, toca tu capital ★ y usa \"Mejorar aviación\"."],
+["Você ainda não tem aviação. Toque na sua capital ★ (no mapa) e use \"Melhorar aviação\".","You don't have aviation yet. Tap your capital ★ (on the map) and use \"Upgrade aviation\".","Aún no tienes aviación. Toca tu capital ★ (en el mapa) y usa \"Mejorar aviación\"."],
+["⚠ Sua capital caiu! Retome-a antes que o país capitule.","⚠ Your capital has fallen! Retake it before your country capitulates.","⚠ ¡Tu capital cayó! Recupérala antes de que el país capitule."],
+["⚠ CAPITAL PERDIDA! Capitula em ","⚠ CAPITAL LOST! Capitulates in ","⚠ ¡CAPITAL PERDIDA! Capitula en "],
+["Selecione uma mensagem.","Select a message.","Selecciona un mensaje."],
+["Escolha seu ","Choose your ","Elige tu "],
+[" no mapa para começar."," on the map to start."," en el mapa para empezar."],
+["⏸ Jogo pausado pelo host.","⏸ Game paused by the host.","⏸ Juego pausado por el anfitrión."],
+["Conexão perdida","Connection lost","Conexión perdida"],
+["Nenhum jogador sobrou.","No players left.","No quedan jugadores."],
+[" foi eliminado da partida."," was eliminated from the match."," fue eliminado de la partida."],
+["Escreva seu nome primeiro.","Write your name first.","Escribe tu nombre primero."],
+["Esse nome já existe numa conta. Escolha outro.","That name already exists on an account. Choose another.","Ese nombre ya existe en una cuenta. Elige otro."],
+["Não consegui conectar ao serviço de salas. Confira a internet (e se o jogo está numa hospedagem https).","Couldn't connect to the room service. Check your internet (and that the game is hosted over https).","No pude conectar con el servicio de salas. Revisa tu internet (y que el juego esté en un alojamiento https)."],
+["Erro de conexão: ","Connection error: ","Error de conexión: "],
+["Não foi possível criar a sala (","Couldn't create the room (","No se pudo crear la sala ("],
+[" foi expulso(a) da sala."," was kicked from the room."," fue expulsado(a) de la sala."],
+[" passa para a IA (se ele voltar, reassume o país)."," is handed over to the AI (if they come back, they retake the country)."," pasa a la IA (si vuelve, retoma el país)."],
+["O código tem 6 dígitos.","The code has 6 digits.","El código tiene 6 dígitos."],
+["Não consegui conectar ao serviço de salas. Confira a internet.","Couldn't connect to the room service. Check your internet.","No pude conectar con el servicio de salas. Revisa tu internet."],
+["Sala não encontrada ou o host não respondeu.","Room not found or the host did not respond.","Sala no encontrada o el anfitrión no respondió."],
+["Sala não encontrada. Confira o código.","Room not found. Check the code.","Sala no encontrada. Revisa el código."],
+["O host expulsou você da sala.","The host kicked you from the room.","El anfitrión te expulsó de la sala."],
+["O host expulsou você desta sala.","The host kicked you from this room.","El anfitrión te expulsó de esta sala."],
+["Você foi removido da partida por ficar desconectado e ela já está em andamento.","You were removed from the match for being disconnected, and it is already in progress.","Fuiste removido de la partida por desconectarte y ya está en curso."],
+["Não é a mesma versão de jogo. A sala usa ","Not the same game version. The room uses ","No es la misma versión del juego. La sala usa "],
+["outra versão","another version","otra versión"],
+[" e você está na "," and you are on "," y tú estás en "],
+[". Feche e abra o jogo de novo (ou limpe o cache) para atualizar.",". Close and reopen the game (or clear the cache) to update.",". Cierra y abre el juego de nuevo (o limpia la caché) para actualizar."],
+["Não consegui reconectar à partida.","Couldn't reconnect to the match.","No pude reconectarme a la partida."],
+["Perdi a conexão com a sala.","Lost the connection to the room.","Perdí la conexión con la sala."],
+[" (você)"," (you)"," (tú)"],
+["Escolhido por ","Chosen by ","Elegido por "],
+["Todos precisam escolher um país antes de começar.","Everyone must choose a country before starting.","Todos deben elegir un país antes de empezar."],
+["Voltando para a sala ","Returning to room ","Volviendo a la sala "],
+["Sem internet para voltar à sala. Tente de novo.","No internet to return to the room. Try again.","Sin internet para volver a la sala. Inténtalo de nuevo."],
+["Não há países livres no momento.","There are no free countries right now.","No hay países libres en este momento."],
+["Criando sala…","Creating room…","Creando sala…"],
+["Conectando…","Connecting…","Conectando…"],
+["⚠ Reconectando…","⚠ Reconnecting…","⚠ Reconectando…"],
+["A sala está cheia (máximo ","The room is full (maximum ","La sala está llena (máximo "],
+["A sala está cheia.","The room is full.","La sala está llena."],
+["O host saiu da partida.","The host left the match.","El anfitrión salió de la partida."],
+[" venceu a partida."," won the match."," ganó la partida."],
+[" voltou e reassumiu "," came back and retook "," volvió y retomó "],
+[" voltou à partida."," came back to the match."," volvió a la partida."],
+[" entrou na sala."," joined the room."," entró en la sala."],
+[" da sala?"," from the room?"," de la sala?"],
+["✖ Expulsar","✖ Kick","✖ Expulsar"],
+["▶ Iniciar partida","▶ Start match","▶ Iniciar partida"],
+["Aguardando o host iniciar…","Waiting for the host to start…","Esperando que el anfitrión inicie…"],
+["👑 host","👑 host","👑 anfitrión"],
+["Código: ","Code: ","Código: "],
+["Só assistir","Watch only","Solo mirar"],
+["VAI!","GO!","¡VAMOS!"],
+["Países eliminados","Countries eliminated","Países eliminados"],
+["Tropas perdidas","Troops lost","Tropas perdidas"],
+["Tropas inimigas eliminadas","Enemy troops eliminated","Tropas enemigas eliminadas"],
+["Dias jogados","Days played","Días jugados"],
+["Regiões no fim","Regions at the end","Regiones al final"],
+["Territórios conquistados","Territories conquered","Territorios conquistados"],
+["Territórios perdidos","Territories lost","Territorios perdidos"],
+["Maior império","Largest empire","Mayor imperio"],
+[" partidas · "," matches · "," partidas · "],
+[" vitórias ("," wins ("," victorias ("],
+[" territórios · "," territories · "," territorios · "],
+["(sem assunto)","(no subject)","(sin asunto)"],
+["Sem permissão para ler os relatórios online.","No permission to read the online reports.","Sin permiso para leer los informes en línea."],
+["Não foi possível carregar os relatórios online (sem conexão?).","Couldn't load the online reports (no connection?).","No se pudieron cargar los informes en línea (¿sin conexión?)."],
+["Nenhum relatório. 🎉","No reports. 🎉","Ningún informe. 🎉"],
+[" não lida"," unread"," sin leer"],
+["Selecione uma mensagem.","Select a message.","Selecciona un mensaje."],
+[")? Isso não pode ser desfeito.",")? This cannot be undone.",")? Esto no se puede deshacer."],
+["Muitas tentativas. Tente de novo mais tarde.","Too many attempts. Try again later.","Demasiados intentos. Inténtalo más tarde."],
+["Erro de conexão.","Connection error.","Error de conexión."],
+["Login não configurado.","Login not configured.","Inicio de sesión no configurado."],
+["Esse nome já está em uso.","That name is already in use.","Ese nombre ya está en uso."],
+["Esse e-mail já está em uso.","That email is already in use.","Ese correo ya está en uso."],
+["Muitas tentativas. Tente mais tarde.","Too many attempts. Try later.","Demasiados intentos. Inténtalo más tarde."],
+["Operação não permitida no Firebase (ative e-mail/senha).","Operation not allowed in Firebase (enable email/password).","Operación no permitida en Firebase (activa correo/contraseña)."],
+["Sem conexão ou erro no servidor.","No connection or server error.","Sin conexión o error del servidor."],
+["E-mail inválido.","Invalid email.","Correo no válido."],
+["Login ou senha incorretos.","Wrong login or password.","Usuario o contraseña incorrectos."],
+["📬 Carregando…","📬 Loading…","📬 Cargando…"],
+["Jogador · ","Player · ","Jugador · "],
+["De: Jogador · ","From: Player · ","De: Jugador · "],
+["🗑 Apagar","🗑 Delete","🗑 Borrar"],
+["Apagar esta mensagem?","Delete this message?","¿Borrar este mensaje?"],
+["Apagar TODAS as mensagens (","Delete ALL messages (","¿Borrar TODOS los mensajes ("],
+["Entrando…","Signing in…","Entrando…"],
+[" vez!"," time!"," vez!"],
+[" vezes!"," times!"," veces!"],
+["Jogado 0 vezes!","Played 0 times!","¡Jugado 0 veces!"],
+["Relatório enviado. Obrigado! ✔","Report sent. Thank you! ✔","Informe enviado. ¡Gracias! ✔"],
+["Enviando relatório…","Sending report…","Enviando informe…"],
+["Relatório salvo neste aparelho.","Report saved on this device.","Informe guardado en este dispositivo."],
+["Sem conexão agora. Vamos tentar de novo quando você abrir o jogo.","No connection right now. We'll try again when you open the game.","Sin conexión ahora. Lo intentaremos de nuevo cuando abras el juego."],
+["(sem descrição)","(no description)","(sin descripción)"],
+["não iniciado","not started","no iniciado"],
+["(não foi possível montar todo o contexto)","(couldn't build the full context)","(no se pudo armar todo el contexto)"],
+["Padrão","Default","Predeterminado"],
+["vença 1 vez","win once","gana 1 vez"],
+["vença no Difícil","win on Hard","gana en Difícil"],
+["Ciano Relâmpago","Lightning Cyan","Cian Relámpago"],
+["vença em menos de 365 dias","win in under 365 days","gana en menos de 365 días"],
+["conquiste todos os mapas","conquer all maps","conquista todos los mapas"],
+["todos os mapas no Difícil","all maps on Hard","todos los mapas en Difícil"],
+["Vermelho Império","Empire Red","Rojo Imperio"],
+["5 vitórias","5 wins","5 victorias"],
+["25 vitórias","25 wins","25 victorias"],
+["Imperador: todos os mapas","Emperor: all maps","Emperador: todos los mapas"],
+["Lenda: todos no Difícil","Legend: all on Hard","Leyenda: todos en Difícil"],
+["Relâmpago: menos de 365 dias","Lightning: under 365 days","Relámpago: menos de 365 días"],
+["Veterano: 5 vitórias","Veteran: 5 wins","Veterano: 5 victorias"],
+["General: 25 vitórias","General: 25 wins","General: 25 victorias"],
+["Nível 5","Level 5","Nivel 5"],
+["Nível 10","Level 10","Nivel 10"],
+["nível ","level ","nivel "],
+["Nível ","Level ","Nivel "],
+[" · ⭐ Nível "," · ⭐ Level "," · ⭐ Nivel "],
+["Entre numa conta para registrar.","Sign in to an account to register.","Entra en una cuenta para registrar."],
+["Seu recorde continua sendo ","Your record is still ","Tu récord sigue siendo "],
+["Não foi possível registrar agora.","Couldn't register right now.","No se pudo registrar ahora."],
+["Registrando no ranking…","Registering in the ranking…","Registrando en el ranking…"],
+["Novo recorde pessoal: ","New personal record: ","Nuevo récord personal: "],
+["📷 Crie sua foto de perfil","📷 Create your profile picture","📷 Crea tu foto de perfil"],
+["É obrigatório para continuar: escolha um país e uma cor.","Required to continue: choose a country and a color.","Es obligatorio para continuar: elige un país y un color."],
+[". Quer mudar sua foto de perfil?",". Want to change your profile picture?",". ¿Quieres cambiar tu foto de perfil?"],
+["Agora não","Not now","Ahora no"],
+["🎨 Nova cor liberada: ","🎨 New color unlocked: ","🎨 Nuevo color desbloqueado: "],
+["Aguarde…","Please wait…","Espera…"],
+["📷 Foto de perfil","📷 Profile picture","📷 Foto de perfil"],
+["Buscar país…","Search country…","Buscar país…"],
+["📧 Troca de e-mail pendente para ","📧 Email change pending for ","📧 Cambio de correo pendiente para "],
+[". Se já confirmou no e-mail, digite sua senha e toque em Entrar.",". If you already confirmed by email, enter your password and tap Sign in.",". Si ya confirmaste por correo, escribe tu contraseña y toca Entrar."],
+["seu@email.com ou nome","you@email.com or name","tu@correo.com o nombre"],
+["seu@email.com","you@email.com","tu@correo.com"],
+["Digite seu e-mail ou nome.","Enter your email or name.","Escribe tu correo o nombre."],
+["Digite sua senha.","Enter your password.","Escribe tu contraseña."],
+["Digite seu e-mail ou nome acima.","Enter your email or name above.","Escribe tu correo o nombre arriba."],
+["Se essa conta existir, enviamos o link para o e-mail dela.","If that account exists, we sent the link to its email.","Si esa cuenta existe, enviamos el enlace a su correo."],
+["Use um e-mail válido.","Use a valid email.","Usa un correo válido."],
+["Não foi possível enviar o pedido.","Couldn't send the request.","No se pudo enviar la solicitud."],
+["Enviando…","Sending…","Enviando…"],
+["Pedido enviado!","Request sent!","¡Solicitud enviada!"],
+["Capitão","Captain","Capitán"],
+["Vença sua primeira partida","Win your first match","Gana tu primera partida"],
+["Vença 5 partidas","Win 5 matches","Gana 5 partidas"],
+["Vença 25 partidas","Win 25 matches","Gana 25 partidas"],
+["Vença em todos os mapas","Win on all maps","Gana en todos los mapas"],
+["Vença uma partida no Difícil","Win a match on Hard","Gana una partida en Difícil"],
+["Vença todos os mapas no Difícil","Win all maps on Hard","Gana todos los mapas en Difícil"],
+["Vença em menos de 365 dias","Win in under 365 days","Gana en menos de 365 días"],
+["Chegue ao nível ","Reach level ","Llega al nivel "],
+["Vença o mapa ","Win the map ","Gana el mapa "],
+["Criar foto de perfil","Create profile picture","Crear foto de perfil"],
+["Membro desde ","Member since ","Miembro desde "],
+["País mais usado","Most used country","País más usado"],
+["Taxa de vitória","Win rate","Tasa de victorias"],
+["Tempo total jogado","Total time played","Tiempo total jugado"],
+["✔ Vocês são amigos ","✔ You are friends ","✔ Son amigos "],
+["💬 Chat","💬 Chat","💬 Chat"],
+["➕ Adicionar amigo","➕ Add friend","➕ Añadir amigo"],
+["cor do seu país nas partidas","your country color in matches","color de tu país en las partidas"],
+["Disponível","Available","Disponible"],
+["✔ Em uso","✔ In use","✔ En uso"],
+["Não foi possível carregar o perfil agora (conexão ou regras do banco).","Couldn't load the profile right now (connection or database rules).","No se pudo cargar el perfil ahora (conexión o reglas de la base)."],
+[" no nível "," at level "," en el nivel "],
+[" Jogue partidas para ganhar XP e desbloquear skins e conquistas."," Play matches to earn XP and unlock skins and achievements."," Juega partidas para ganar XP y desbloquear skins y logros."],
+["Conquista: Nível ","Achievement: Level ","Logro: Nivel "],
+[" — você está aqui"," — you are here"," — estás aquí"],
+["Sem conexão com a internet. Tente de novo.","No internet connection. Try again.","Sin conexión a internet. Inténtalo de nuevo."],
+["Sem permissão (","No permission (","Sin permiso ("],
+["). As regras do Firebase precisam ser atualizadas.","). The Firebase rules need to be updated.","). Hay que actualizar las reglas de Firebase."],
+["enviar a mensagem","send the message","enviar el mensaje"],
+["🟢 online","🟢 online","🟢 en línea"],
+[" · sala "," · room "," · sala "],
+["⚪ visto há ","⚪ seen ","⚪ visto hace "],
+["⚪ offline","⚪ offline","⚪ sin conexión"],
+["Digite o nome do jogador…","Enter the player's name…","Escribe el nombre del jugador…"],
+["Digite o começo do nome para encontrar alguém.","Type the start of a name to find someone.","Escribe el comienzo del nombre para encontrar a alguien."],
+["Buscando…","Searching…","Buscando…"],
+["Nenhum jogador começa com “","No player starts with “","Ningún jugador empieza con “"],
+["”. Confira o nome.","”. Check the name.","”. Revisa el nombre."],
+["Busca indisponível agora (conexão ou regras do banco).","Search unavailable right now (connection or database rules).","Búsqueda no disponible ahora (conexión o reglas de la base)."],
+["✔ Amigo","✔ Friend","✔ Amigo"],
+["➕ Adicionar","➕ Add","➕ Añadir"],
+[" dos amigos?"," from friends?"," de los amigos?"],
+["Amigos indisponíveis agora (conexão ou regras do banco).","Friends unavailable right now (connection or database rules).","Amigos no disponibles ahora (conexión o reglas de la base)."],
+["E-mail não verificado: confira sua caixa de entrada","Email not verified: check your inbox","Correo no verificado: revisa tu bandeja de entrada"],
+["✔ E-mail verificado","✔ Email verified","✔ Correo verificado"],
+["<div><h2>👥 Amigos</h2><p>Adicione jogadores, converse e entre nas salas deles.</p></div><div class=\"pg-chips\"></div>","<div><h2>👥 Friends</h2><p>Add players, chat and join their rooms.</p></div><div class=\"pg-chips\"></div>","<div><h2>👥 Amigos</h2><p>Añade jugadores, chatea y entra en sus salas.</p></div><div class=\"pg-chips\"></div>"],
+["<div class=\"fr-empty\"><div class=\"e\">🤝</div><b>Nenhum amigo ainda</b><p>Busque um jogador pelo nome ao lado e envie um pedido.</p></div>","<div class=\"fr-empty\"><div class=\"e\">🤝</div><b>No friends yet</b><p>Search for a player by name next to it and send a request.</p></div>","<div class=\"fr-empty\"><div class=\"e\">🤝</div><b>Aún no tienes amigos</b><p>Busca un jugador por nombre al lado y envía una solicitud.</p></div>"],
+["<div><b>🗑 Deletar conta</b><p>Apaga para sempre sua conta, perfil, ranking e amizades. Não dá para desfazer.</p></div>","<div><b>🗑 Delete account</b><p>Permanently deletes your account, profile, ranking and friendships. This cannot be undone.</p></div>","<div><b>🗑 Eliminar cuenta</b><p>Borra para siempre tu cuenta, perfil, ranking y amistades. No se puede deshacer.</p></div>"],
+["Tem certeza? Isso apaga <b>para sempre</b> sua conta, perfil, ranking e amizades. Não dá para desfazer.","Are you sure? This <b>permanently</b> deletes your account, profile, ranking and friendships. This cannot be undone.","¿Seguro? Esto borra <b>para siempre</b> tu cuenta, perfil, ranking y amistades. No se puede deshacer."],
+["🗑 Confirme sua senha","🗑 Confirm your password","🗑 Confirma tu contraseña"],
+["Para confirmar que é você, digite sua senha. Depois disso a conta será apagada na hora.","To confirm it's you, enter your password. After that the account will be deleted immediately.","Para confirmar que eres tú, escribe tu contraseña. Después la cuenta se borrará al instante."],
+["Ainda não confirmado. Abra o link no e-mail e toque em 'Já confirmei'.","Not confirmed yet. Open the link in the email and tap 'I've confirmed'.","Aún no confirmado. Abre el enlace del correo y toca 'Ya confirmé'."],
+["Já confirmei","I've confirmed","Ya confirmé"],
+["Verificando…","Checking…","Verificando…"],
+["📧 Enviamos um link para ","📧 We sent a link to ","📧 Enviamos un enlace a "],
+[". Clique nele e volte aqui: esta tela atualiza sozinha.",". Click it and come back here: this screen updates by itself.",". Haz clic y vuelve aquí: esta pantalla se actualiza sola."],
+["E-mail salvo ✔ Enviamos um link de verificação.","Email saved ✔ We sent a verification link.","Correo guardado ✔ Enviamos un enlace de verificación."],
+["Tempo pendente registrado: ","Pending time registered: ","Tiempo pendiente registrado: "],
+["👤 Perfil","👤 Profile","👤 Perfil"],
+["👥 Amigos","👥 Friends","👥 Amigos"],
+["🌍 Geral","🌍 Overall","🌍 General"],
+["Geral: soma dos melhores tempos nos ","Overall: sum of the best times on the ","General: suma de los mejores tiempos en los "],
+[" mapas. Só entra quem conquistou todos ("," maps. Only those who conquered all ("," mapas. Solo entra quien conquistó todos ("],
+["Menos dias para conquistar ","Fewest days to conquer ","Menos días para conquistar "],
+["<div class=\"rk-empty\"><div class=\"e\">🏁</div><b>Ninguém no ranking ainda</b><p>Seja o primeiro a entrar aqui: conquiste este mapa e deixe seu nome na história.</p></div>","<div class=\"rk-empty\"><div class=\"e\">🏁</div><b>Nobody in the ranking yet</b><p>Be the first to get in here: conquer this map and leave your name in history.</p></div>","<div class=\"rk-empty\"><div class=\"e\">🏁</div><b>Nadie en el ranking todavía</b><p>Sé el primero en entrar: conquista este mapa y deja tu nombre en la historia.</p></div>"],
+["  (você)","  (you)","  (tú)"],
+["<div class=\"me-c on\">⭐ <span>Sua posição</span><b>#","<div class=\"me-c on\">⭐ <span>Your position</span><b>#","<div class=\"me-c on\">⭐ <span>Tu posición</span><b>#"],
+["<div class=\"me-c\">🎯 <span>Você ainda não está neste ranking.</span><em>","<div class=\"me-c\">🎯 <span>You are not in this ranking yet.</span><em>","<div class=\"me-c\">🎯 <span>Aún no estás en este ranking.</span><em>"],
+["Conquiste este mapa no ","Conquer this map on ","Conquista este mapa en "],
+["Conquiste todos os mapas no ","Conquer all maps on ","Conquista todos los mapas en "],
+["<div class=\"me-c\">🔒 <span>Entre numa conta para aparecer no ranking.</span></div>","<div class=\"me-c\">🔒 <span>Sign in to an account to appear in the ranking.</span></div>","<div class=\"me-c\">🔒 <span>Entra en una cuenta para aparecer en el ranking.</span></div>"],
+["a capital do estado","the state capital","la capital del estado"],
+["a capital","the capital","la capital"],
+["1. Escolha um ","1. Choose a ","1. Elige un "],
+["Toque no mapa no ","Tap on the map the ","Toca en el mapa el "],
+[" que você quer comandar"," you want to command"," que quieres dirigir"],
+[" (dica: comece por um "," (tip: start with a small "," (consejo: empieza por un "],
+[" pequeno e com vizinhos fracos)"," with weak neighbors)"," pequeño y con vecinos débiles)"],
+[" tem uma capital marcada com ★. Quem perde "," has a capital marked with ★. Whoever loses "," tiene una capital marcada con ★. Quien pierde "],
+[" quase não consegue atacar e capitula em cerca de 30 dias — o contador (5/30) aparece abaixo da ★. Proteja a sua e tome a dos inimigos."," can barely attack and capitulates in about 30 days — the counter (5/30) appears below the ★. Protect yours and take your enemies'."," casi no puede atacar y capitula en unos 30 días — el contador (5/30) aparece debajo de la ★. Protege la tuya y toma la de los enemigos."],
+["4. Melhore seu ","4. Upgrade your ","4. Mejora tu "],
+["Do dia 60 em diante, toque na sua capital ★ para fortificar, criar guerrilha e construir marinha ⚓ ou aviação ✈. Use ⏸ Pausar e a velocidade 1x–3x para controlar o ritmo.","From day 60 on, tap your capital ★ to fortify, create guerrillas and build a navy ⚓ or aviation ✈. Use ⏸ Pause and the 1x–3x speed to control the pace.","A partir del día 60, toca tu capital ★ para fortificar, crear guerrilla y construir marina ⚓ o aviación ✈. Usa ⏸ Pausar y la velocidad 1x–3x para controlar el ritmo."],
+["Criar ou entrar","Create or join","Crear o unirse"],
+["Limite de jogadores:","Player limit:","Límite de jugadores:"],
+["Mapa","Map","Mapa"],
+["Do 4º lugar em diante","From 4th place onward","Del 4.º puesto en adelante"],
+["mapas","maps","mapas"],
+["Abrir e-mail","Open email","Abrir correo"],
+["Abrir ou minimizar o chat","Open or minimize the chat","Abrir o minimizar el chat"],
+["Escreva uma mensagem…","Write a message…","Escribe un mensaje…"],
+["Mapa: ","Map: ","Mapa: "],
+["US$ ","$","US$ "],
+[" tri"," tn"," billones"],
+[" bi"," bn"," mil millones"],
+["dias para capitular. Retome a capital!","days until capitulating. Retake the capital!","días para capitular. ¡Recupera la capital!"],
+["dia para capitular. Retome a capital!","day until capitulating. Retake the capital!","día para capitular. ¡Recupera la capital!"],
+["👥 Amigos e chat","👥 Friends and chat","👥 Amigos y chat"],
+["Europa","Europe","Europa"],
+["Ancara","Ankara","Ankara"],
+["Distrito Federal","Federal District","Distrito Federal"],
+["Bretanha","Brittany","Bretaña"],
+["Shropshire e Staffordshire","Shropshire and Staffordshire","Shropshire y Staffordshire"],
+[" recusou entrar na guerra ao lado de "," refused to join the war alongside "," rechazó entrar en la guerra junto a "],
+["💬 Chat da sala","💬 Room chat","💬 Chat de la sala"],
+["Afeganistão","Afghanistan","Afganistán"],
+["Albânia","Albania","Albania"],
+["Alemanha","Germany","Alemania"],
+["Argélia","Algeria","Argelia"],
+["Armênia","Armenia","Armenia"],
+["Arábia Saudita","Saudi Arabia","Arabia Saudí"],
+["Austrália","Australia","Australia"],
+["Azerbaijão","Azerbaijan","Azerbaiyán"],
+["Bangladesh","Bangladesh","Bangladés"],
+["Belize","Belize","Belice"],
+["Bolívia","Bolivia","Bolivia"],
+["Botsuana","Botswana","Botsuana"],
+["Brasil","Brazil","Brasil"],
+["Brunei","Brunei","Brunéi"],
+["Bulgária","Bulgaria","Bulgaria"],
+["Butão","Bhutan","Bután"],
+["Bélgica","Belgium","Bélgica"],
+["Camarões","Cameroon","Camerún"],
+["Camboja","Cambodia","Camboya"],
+["Canadá","Canada","Canadá"],
+["Catar","Qatar","Catar"],
+["Cazaquistão","Kazakhstan","Kazajistán"],
+["Chade","Chad","Chad"],
+["Chipre","Cyprus","Chipre"],
+["Colômbia","Colombia","Colombia"],
+["Coreia do Norte","North Korea","Corea del Norte"],
+["Coreia do Sul","South Korea","Corea del Sur"],
+["Costa do Marfim","Ivory Coast","Costa de Marfil"],
+["Croácia","Croatia","Croacia"],
+["Dinamarca","Denmark","Dinamarca"],
+["Djibuti","Djibouti","Yibuti"],
+["Egito","Egypt","Egipto"],
+["Equador","Ecuador","Ecuador"],
+["Eritreia","Eritrea","Eritrea"],
+["Eslováquia","Slovakia","Eslovaquia"],
+["Eslovênia","Slovenia","Eslovenia"],
+["Espanha","Spain","España"],
+["Essuatíni","Eswatini","Esuatini"],
+["Estados Unidos","United States","Estados Unidos"],
+["Estônia","Estonia","Estonia"],
+["Etiópia","Ethiopia","Etiopía"],
+["Fiji","Fiji","Fiyi"],
+["Filipinas","Philippines","Filipinas"],
+["Finlândia","Finland","Finlandia"],
+["França","France","Francia"],
+["Gabão","Gabon","Gabón"],
+["Gana","Ghana","Ghana"],
+["Geórgia","Georgia","Georgia"],
+["Groenlândia","Greenland","Groenlandia"],
+["Grécia","Greece","Grecia"],
+["Guiana","Guyana","Guyana"],
+["Guiana Francesa","French Guiana","Guayana Francesa"],
+["Guiné","Guinea","Guinea"],
+["Guiné Equatorial","Equatorial Guinea","Guinea Ecuatorial"],
+["Guiné-Bissau","Guinea-Bissau","Guinea-Bisáu"],
+["Gâmbia","Gambia","Gambia"],
+["Haiti","Haiti","Haití"],
+["Hungria","Hungary","Hungría"],
+["Ilhas Salomão","Solomon Islands","Islas Salomón"],
+["Indonésia","Indonesia","Indonesia"],
+["Iraque","Iraq","Irak"],
+["Irlanda","Ireland","Irlanda"],
+["Irã","Iran","Irán"],
+["Islândia","Iceland","Islandia"],
+["Itália","Italy","Italia"],
+["Iêmen","Yemen","Yemen"],
+["Japão","Japan","Japón"],
+["Jordânia","Jordan","Jordania"],
+["Lesoto","Lesotho","Lesoto"],
+["Letônia","Latvia","Letonia"],
+["Libéria","Liberia","Liberia"],
+["Lituânia","Lithuania","Lituania"],
+["Líbano","Lebanon","Líbano"],
+["Líbia","Libya","Libia"],
+["Malásia","Malaysia","Malasia"],
+["Marrocos","Morocco","Marruecos"],
+["Mauritânia","Mauritania","Mauritania"],
+["Moldávia","Moldova","Moldavia"],
+["Mongólia","Mongolia","Mongolia"],
+["Moçambique","Mozambique","Mozambique"],
+["México","Mexico","México"],
+["Namíbia","Namibia","Namibia"],
+["Nicarágua","Nicaragua","Nicaragua"],
+["Nigéria","Nigeria","Nigeria"],
+["Noruega","Norway","Noruega"],
+["Nova Caledônia","New Caledonia","Nueva Caledonia"],
+["Nova Zelândia","New Zealand","Nueva Zelanda"],
+["Níger","Niger","Níger"],
+["Omã","Oman","Omán"],
+["Panamá","Panama","Panamá"],
+["Papua-Nova Guiné","Papua New Guinea","Papúa Nueva Guinea"],
+["Paquistão","Pakistan","Pakistán"],
+["Paraguai","Paraguay","Paraguay"],
+["Peru","Peru","Perú"],
+["Polônia","Poland","Polonia"],
+["Porto Rico","Puerto Rico","Puerto Rico"],
+["Quirguistão","Kyrgyzstan","Kirguistán"],
+["Quênia","Kenya","Kenia"],
+["Reino Unido","United Kingdom","Reino Unido"],
+["República Dominicana","Dominican Republic","República Dominicana"],
+["Romênia","Romania","Rumanía"],
+["Ruanda","Rwanda","Ruanda"],
+["Rússia","Russia","Rusia"],
+["Saara Ocidental","Western Sahara","Sáhara Occidental"],
+["Serra Leoa","Sierra Leone","Sierra Leona"],
+["Somália","Somalia","Somalia"],
+["Sudão","Sudan","Sudán"],
+["Sudão do Sul","South Sudan","Sudán del Sur"],
+["Suriname","Suriname","Surinam"],
+["Suécia","Sweden","Suecia"],
+["Suíça","Switzerland","Suiza"],
+["Sérvia","Serbia","Serbia"],
+["Síria","Syria","Siria"],
+["Tailândia","Thailand","Tailandia"],
+["Taiwan","Taiwan","Taiwán"],
+["Tanzânia","Tanzania","Tanzania"],
+["Tchéquia","Czechia","Chequia"],
+["Trinidad e Tobago","Trinidad and Tobago","Trinidad y Tobago"],
+["Tunísia","Tunisia","Túnez"],
+["Turcomenistão","Turkmenistan","Turkmenistán"],
+["Turquia","Turkey","Turquía"],
+["Ucrânia","Ukraine","Ucrania"],
+["Uruguai","Uruguay","Uruguay"],
+["Uzbequistão","Uzbekistan","Uzbekistán"],
+["Vietnã","Vietnam","Vietnam"],
+["Zimbábue","Zimbabwe","Zimbabue"],
+["Zâmbia","Zambia","Zambia"],
+["África do Sul","South Africa","Sudáfrica"],
+["Áustria","Austria","Austria"],
+["Índia","India","India"],
+["Belarus","Belarus","Bielorrusia"],
+["Benim","Benin","Benín"],
+["Bósnia","Bosnia","Bosnia"],
+["Emirados Árabes","United Arab Emirates","Emiratos Árabes Unidos"],
+["Holanda","Netherlands","Países Bajos"],
+["Macedônia","North Macedonia","Macedonia del Norte"],
+["Malawi","Malawi","Malaui"],
+["Mianmar","Myanmar","Myanmar"],
+["Palestina","Palestine","Palestina"],
+["RD Congo","DR Congo","RD del Congo"],
+["Rep. Centro-Africana","Central African Rep.","Rep. Centroafricana"],
+["Rep. do Congo","Rep. of the Congo","Rep. del Congo"],
+["Tajiquistão","Tajikistan","Tayikistán"],
+["Acra","Accra","Acra"],
+["Adis Abeba","Addis Ababa","Adís Abeba"],
+["Amsterdã","Amsterdam","Ámsterdam"],
+["Amã","Amman","Amán"],
+["Argel","Algiers","Argel"],
+["Asgabate","Ashgabat","Asjabad"],
+["Atenas","Athens","Atenas"],
+["Bagdá","Baghdad","Bagdad"],
+["Baku","Baku","Bakú"],
+["Bamaco","Bamako","Bamako"],
+["Beirute","Beirut","Beirut"],
+["Belgrado","Belgrade","Belgrado"],
+["Berlim","Berlin","Berlín"],
+["Berna","Bern","Berna"],
+["Bisqueque","Bishkek","Biskek"],
+["Brasília","Brasília","Brasilia"],
+["Bruxelas","Brussels","Bruselas"],
+["Bucareste","Bucharest","Bucarest"],
+["Cabul","Kabul","Kabul"],
+["Caiena","Cayenne","Cayena"],
+["Cairo","Cairo","El Cairo"],
+["Camberra","Canberra","Canberra"],
+["Campala","Kampala","Kampala"],
+["Cartum","Khartoum","Jartum"],
+["Chisinau","Chisinau","Chisináu"],
+["Cidade da Guatemala","Guatemala City","Ciudad de Guatemala"],
+["Cidade do Kuwait","Kuwait City","Ciudad de Kuwait"],
+["Cidade do México","Mexico City","Ciudad de México"],
+["Cidade do Panamá","Panama City","Ciudad de Panamá"],
+["Conacri","Conakry","Conakri"],
+["Copenhague","Copenhagen","Copenhague"],
+["Daca","Dhaka","Daca"],
+["Damasco","Damascus","Damasco"],
+["Duchambe","Dushanbe","Dusambé"],
+["El Aaiún","Laayoune","El Aaiún"],
+["Erevan","Yerevan","Ereván"],
+["Escópia","Skopje","Skopie"],
+["Estocolmo","Stockholm","Estocolmo"],
+["Hanói","Hanoi","Hanói"],
+["Havana","Havana","La Habana"],
+["Jacarta","Jakarta","Yakarta"],
+["Jerusalém","Jerusalem","Jerusalén"],
+["Katmandu","Kathmandu","Katmandú"],
+["Kiev","Kyiv","Kiev"],
+["Lilongue","Lilongwe","Lilongüe"],
+["Lisboa","Lisbon","Lisboa"],
+["Liubliana","Ljubljana","Liubliana"],
+["Londres","London","Londres"],
+["Manágua","Managua","Managua"],
+["Mascate","Muscat","Mascate"],
+["Mogadíscio","Mogadishu","Mogadiscio"],
+["Montevidéu","Montevideo","Montevideo"],
+["Moscou","Moscow","Moscú"],
+["Nairóbi","Nairobi","Nairobi"],
+["Niamei","Niamey","Niamey"],
+["Nicósia","Nicosia","Nicosia"],
+["Nouméa","Nouméa","Numea"],
+["Nova Délhi","New Delhi","Nueva Delhi"],
+["Nuakchott","Nouakchott","Nuakchot"],
+["Paris","Paris","París"],
+["Pequim","Beijing","Pekín"],
+["Porto Novo","Porto-Novo","Porto Novo"],
+["Porto Príncipe","Port-au-Prince","Puerto Príncipe"],
+["Praga","Prague","Praga"],
+["Pretória","Pretoria","Pretoria"],
+["Pyongyang","Pyongyang","Pionyang"],
+["Reykjavik","Reykjavik","Reikiavik"],
+["Riade","Riyadh","Riad"],
+["Roma","Rome","Roma"],
+["Sanaa","Sanaa","Saná"],
+["Seul","Seoul","Seúl"],
+["Sófia","Sofia","Sofía"],
+["Taipé","Taipei","Taipéi"],
+["Tashkent","Tashkent","Taskent"],
+["Tbilisi","Tbilisi","Tiflis"],
+["Teerã","Tehran","Teherán"],
+["Timphu","Thimphu","Timbu"],
+["Trípoli","Tripoli","Trípoli"],
+["Tóquio","Tokyo","Tokio"],
+["Túnis","Tunis","Túnez"],
+["Uagadugu","Ouagadougou","Uagadugú"],
+["Ulan Bator","Ulaanbaatar","Ulán Bator"],
+["Varsóvia","Warsaw","Varsovia"],
+["Viena","Vienna","Viena"],
+["Vientiane","Vientiane","Vientián"],
+["Vilnius","Vilnius","Vilna"],
+["Yaoundé","Yaoundé","Yaundé"],
+["Dublin","Dublin","Dublín"],
+["Budapeste","Budapest","Budapest"],
+["Helsinque","Helsinki","Helsinki"],
+["Madri","Madrid","Madrid"],
+["Dacar","Dakar","Dakar"],
+["Lusaca","Lusaka","Lusaka"],
+["Djibuti","Djibouti","Yibuti"],
+["Monróvia","Monrovia","Monrovia"],
+["Díli","Dili","Dili"],
+["Abecásia","Abkhazia","Abjasia"],
+["Agder e Rogaland","Agder and Rogaland","Agder y Rogaland"],
+["Alsácia","Alsace","Alsacia"],
+["Alta Baviera","Upper Bavaria","Alta Baviera"],
+["Alta Francônia","Upper Franconia","Alta Franconia"],
+["Alta Normandia","Upper Normandy","Alta Normandía"],
+["Alta Áustria","Upper Austria","Alta Austria"],
+["Alto Palatinado","Upper Palatinate","Alto Palatinado"],
+["Anatólia Central","Central Anatolia","Anatolia Central"],
+["Anatólia Centro-Leste","East-Central Anatolia","Anatolia Centro-Oriental"],
+["Anatólia Nordeste","Northeast Anatolia","Anatolia Nororiental"],
+["Anatólia Ocidental","Western Anatolia","Anatolia Occidental"],
+["Andaluzia","Andalusia","Andalucía"],
+["Antuérpia","Antwerp","Amberes"],
+["Apúlia","Apulia","Apulia"],
+["Aquitânia","Aquitaine","Aquitania"],
+["Aragão","Aragon","Aragón"],
+["Arcangel","Arkhangelsk","Arcángel"],
+["Astracã","Astrakhan","Astracán"],
+["Astúrias","Asturias","Asturias"],
+["Auvérnia","Auvergne","Auvernia"],
+["Baixa Baviera","Lower Bavaria","Baja Baviera"],
+["Baixa Francônia","Lower Franconia","Baja Franconia"],
+["Baixa Normandia","Lower Normandy","Baja Normandía"],
+["Baixa Silésia","Lower Silesia","Baja Silesia"],
+["Baixa Áustria","Lower Austria","Baja Austria"],
+["Bedfordshire e Hertfordshire","Bedfordshire and Hertfordshire","Bedfordshire y Hertfordshire"],
+["Belgrado","Belgrade","Belgrado"],
+["Berkshire, Buckinghamshire e Oxfordshire","Berkshire, Buckinghamshire and Oxfordshire","Berkshire, Buckinghamshire y Oxfordshire"],
+["Berlim","Berlin","Berlín"],
+["Borgonha","Burgundy","Borgoña"],
+["Boêmia Central","Central Bohemia","Bohemia Central"],
+["Brabante Flamengo","Flemish Brabant","Brabante Flamenco"],
+["Brabante Valão","Walloon Brabant","Brabante Valón"],
+["Brabante do Norte","North Brabant","Brabante Septentrional"],
+["Brandemburgo","Brandenburg","Brandeburgo"],
+["Braunschweig","Braunschweig","Brunswick"],
+["Briansk","Bryansk","Briansk"],
+["Bruxelas","Brussels","Bruselas"],
+["Bucareste-Ilfov","Bucharest-Ilfov","Bucarest-Ilfov"],
+["Bélgorod","Belgorod","Bélgorod"],
+["Cabárdia-Balcária","Kabardino-Balkaria","Cabardia-Balkaria"],
+["Calmúquia","Kalmykia","Calmukia"],
+["Calábria","Calabria","Calabria"],
+["Campânia","Campania","Campania"],
+["Cantábria","Cantabria","Cantabria"],
+["Carélia","Karelia","Carelia"],
+["Caríntia","Carinthia","Carintia"],
+["Castela e Leão","Castile and León","Castilla y León"],
+["Castela-La Mancha","Castilla–La Mancha","Castilla-La Mancha"],
+["Catalunha","Catalonia","Cataluña"],
+["Centro-Norte","North-Center","Centro-Norte"],
+["Centro-Sul","South-Center","Centro-Sur"],
+["Centro-Vale do Loire","Centre-Loire Valley","Centro-Valle del Loira"],
+["Champagne-Ardenne","Champagne-Ardenne","Champaña-Ardenas"],
+["Chisinau","Chisinau","Chisináu"],
+["Colônia","Cologne","Colonia"],
+["Comunidade Valenciana","Valencian Community","Comunidad Valenciana"],
+["Cornualha","Cornwall","Cornualles"],
+["Creta","Crete","Creta"],
+["Crimeia","Crimea","Crimea"],
+["Croácia Adriática","Adriatic Croatia","Croacia Adriática"],
+["Croácia Continental","Continental Croatia","Croacia Continental"],
+["Cuiávia-Pomerânia","Kuyavian-Pomeranian","Cuyavia y Pomerania"],
+["Córsega","Corsica","Córcega"],
+["Cúmbria","Cumbria","Cumbria"],
+["Daguestão","Dagestan","Daguestán"],
+["Derbyshire e Nottinghamshire","Derbyshire and Nottinghamshire","Derbyshire y Nottinghamshire"],
+["Dinamarca do Sul","Southern Denmark","Dinamarca Meridional"],
+["Dorset e Somerset","Dorset and Somerset","Dorset y Somerset"],
+["Dresden","Dresden","Dresde"],
+["East Yorkshire e Lincolnshire Norte","East Yorkshire and North Lincolnshire","East Yorkshire y Lincolnshire Norte"],
+["Egeu","Aegean","Egeo"],
+["Egeu Meridional","South Aegean","Egeo Meridional"],
+["Egeu Setentrional","North Aegean","Egeo Septentrional"],
+["Emília-Romanha","Emilia-Romagna","Emilia-Romaña"],
+["Erevan","Yerevan","Ereván"],
+["Escócia – Centro-Oeste","Scotland – Central West","Escocia – Centro-Oeste"],
+["Escócia – Leste","Scotland – East","Escocia – Este"],
+["Escócia – Nordeste","Scotland – Northeast","Escocia – Noreste"],
+["Escócia – Sul","Scotland – South","Escocia – Sur"],
+["Escócia – Terras Altas e Ilhas","Scotland – Highlands and Islands","Escocia – Tierras Altas e Islas"],
+["Eslováquia Central","Central Slovakia","Eslovaquia Central"],
+["Eslováquia Ocidental","Western Slovakia","Eslovaquia Occidental"],
+["Eslováquia Oriental","Eastern Slovakia","Eslovaquia Oriental"],
+["Eslovênia Ocidental","Western Slovenia","Eslovenia Occidental"],
+["Eslovênia Oriental","Eastern Slovenia","Eslovenia Oriental"],
+["Estocolmo","Stockholm","Estocolmo"],
+["Estíria","Styria","Estiria"],
+["Finlândia Ocidental","Western Finland","Finlandia Occidental"],
+["Finlândia do Norte e Leste","Northern and Eastern Finland","Finlandia del Norte y Este"],
+["Finlândia do Sul","Southern Finland","Finlandia del Sur"],
+["Fiordes do Oeste","Westfjords","Fiordos Occidentales"],
+["Flandres Ocidental","West Flanders","Flandes Occidental"],
+["Flandres Oriental","East Flanders","Flandes Oriental"],
+["Franche-Comté","Franche-Comté","Franco Condado"],
+["Freiburg","Freiburg","Friburgo"],
+["Friuli-Venezia Giulia","Friuli-Venezia Giulia","Friuli-Venecia Julia"],
+["Frísia","Friesland","Frisia"],
+["Gales Ocidental e Vales","West Wales and the Valleys","Gales Occidental y Valles"],
+["Gales Oriental","East Wales","Gales Oriental"],
+["Galiza","Galicia","Galicia"],
+["Gloucestershire, Wiltshire e Bristol","Gloucestershire, Wiltshire and Bristol","Gloucestershire, Wiltshire y Bristol"],
+["Grande Manchester","Greater Manchester","Gran Mánchester"],
+["Grande Planície Meridional","Southern Great Plain","Gran Llanura Meridional"],
+["Grande Planície Setentrional","Northern Great Plain","Gran Llanura Septentrional"],
+["Grande Polônia","Greater Poland","Gran Polonia"],
+["Groninga","Groningen","Groninga"],
+["Grécia Central","Central Greece","Grecia Central"],
+["Grécia Ocidental","Western Greece","Grecia Occidental"],
+["Hamburgo","Hamburg","Hamburgo"],
+["Hampshire e Ilha de Wight","Hampshire and Isle of Wight","Hampshire e Isla de Wight"],
+["Hanôver","Hanover","Hannover"],
+["Hedmark e Oppland","Hedmark and Oppland","Hedmark y Oppland"],
+["Herefordshire, Worcestershire e Warwickshire","Herefordshire, Worcestershire and Warwickshire","Herefordshire, Worcestershire y Warwickshire"],
+["Holanda do Norte","North Holland","Holanda Septentrional"],
+["Holanda do Sul","South Holland","Holanda Meridional"],
+["Hrodna","Hrodna","Grodno"],
+["Hungria Setentrional","Northern Hungary","Hungría Septentrional"],
+["Iaroslavl","Yaroslavl","Yaroslavl"],
+["Ilhas Baleares","Balearic Islands","Islas Baleares"],
+["Ilhas Jônicas","Ionian Islands","Islas Jónicas"],
+["Imerécia","Imereti","Imereti"],
+["Irlanda do Norte","Northern Ireland","Irlanda del Norte"],
+["Istambul","Istanbul","Estambul"],
+["Jitomir","Zhytomyr","Zhitómir"],
+["Jutlândia Central","Central Jutland","Jutlandia Central"],
+["Jutlândia do Norte","North Jutland","Jutlandia Septentrional"],
+["Kakhétia","Kakheti","Kajetia"],
+["Kaliningrado","Kaliningrad","Kaliningrado"],
+["Kiev","Kyiv","Kiev"],
+["Koblenz","Koblenz","Coblenza"],
+["Kostromá","Kostroma","Kostromá"],
+["Leicestershire e Northamptonshire","Leicestershire and Northamptonshire","Leicestershire y Northamptonshire"],
+["Ligúria","Liguria","Liguria"],
+["Limburgo (BE)","Limburg (BE)","Limburgo (BE)"],
+["Limburgo (NL)","Limburg (NL)","Limburgo (NL)"],
+["Lisboa","Lisbon","Lisboa"],
+["Lituânia Central e Ocidental","Central and Western Lithuania","Lituania Central y Occidental"],
+["Liège","Liège","Lieja"],
+["Lombardia","Lombardy","Lombardía"],
+["Londres Central-Leste","Inner London – East","Londres Central-Este"],
+["Londres Central-Oeste","Inner London – West","Londres Central-Oeste"],
+["Londres Externa Leste e Nordeste","Outer London – East and North East","Londres Exterior Este y Noreste"],
+["Londres Externa Oeste e Noroeste","Outer London – West and North West","Londres Exterior Oeste y Noroeste"],
+["Londres Externa Sul","Outer London – South","Londres Exterior Sur"],
+["Lorena","Lorraine","Lorena"],
+["Luxemburgo (BE)","Luxembourg (BE)","Luxemburgo (BE)"],
+["Lácio","Lazio","Lacio"],
+["Lípetsk","Lipetsk","Lipetsk"],
+["Macedônia Central","Central Macedonia","Macedonia Central"],
+["Macedônia Ocidental","Western Macedonia","Macedonia Occidental"],
+["Macedônia Oriental e Trácia","East Macedonia and Thrace","Macedonia Oriental y Tracia"],
+["Madri","Madrid","Madrid"],
+["Mar Negro Ocidental","Western Black Sea","Mar Negro Occidental"],
+["Mar Negro Oriental","Eastern Black Sea","Mar Negro Oriental"],
+["Marmara Ocidental","Western Marmara","Mármara Occidental"],
+["Marmara Oriental","Eastern Marmara","Mármara Oriental"],
+["Mazóvia","Masovia","Mazovia"],
+["Mecklemburgo-Pomerânia Ocidental","Mecklenburg-Western Pomerania","Mecklemburgo-Pomerania Occidental"],
+["Midi-Pyrénées","Midi-Pyrénées","Mediodía-Pirineos"],
+["Mordóvia","Mordovia","Mordovia"],
+["Morávia Central","Central Moravia","Moravia Central"],
+["Morávia-Silésia","Moravian-Silesian","Moravia-Silesia"],
+["Moscou","Moscow","Moscú"],
+["Média Francônia","Middle Franconia","Media Franconia"],
+["Múrcia","Murcia","Murcia"],
+["Nicósia","Nicosia","Nicosia"],
+["Nord-Pas-de-Calais","Nord-Pas-de-Calais","Norte-Paso de Calais"],
+["Nordeste (Boêmia)","Northeast (Bohemia)","Noreste (Bohemia)"],
+["Noroeste (Boêmia)","Northwest (Bohemia)","Noroeste (Bohemia)"],
+["Noroeste (Severozapaden)","Northwest (Severozapaden)","Noroeste (Severozapaden)"],
+["Noroeste da Suíça","Northwestern Switzerland","Suiza Noroccidental"],
+["Norrland Central","Central Norrland","Norrland Central"],
+["Norrland Superior","Upper Norrland","Alto Norrland"],
+["Norte (Tallinn)","North (Tallinn)","Norte (Tallin)"],
+["Norte e Oeste","North and West","Norte y Oeste"],
+["Northumberland e Tyne and Wear","Northumberland and Tyne and Wear","Northumberland y Tyne and Wear"],
+["Noruega do Norte","Northern Norway","Noruega del Norte"],
+["Níjni Novgorod","Nizhny Novgorod","Nizhni Nóvgorod"],
+["Odessa","Odesa","Odesa"],
+["Oeste (Vestlandet)","West (Vestlandet)","Oeste (Vestlandet)"],
+["Oriol","Oryol","Oriol"],
+["Oslo e Akershus","Oslo and Akershus","Oslo y Akershus"],
+["Ossétia do Norte","North Ossetia","Osetia del Norte"],
+["País Basco","Basque Country","País Vasco"],
+["Países do Loire","Pays de la Loire","País del Loira"],
+["Pelagônia","Pelagonia","Pelagonia"],
+["Peloponeso","Peloponnese","Peloponeso"],
+["Península de Reykjanes","Reykjanes Peninsula","Península de Reykjanes"],
+["Pequena Polônia","Lesser Poland","Pequeña Polonia"],
+["Picardia","Picardy","Picardía"],
+["Piemonte","Piedmont","Piamonte"],
+["Podláquia","Podlaskie","Podlaquia"],
+["Pomerânia","Pomerania","Pomerania"],
+["Pomerânia Ocidental","West Pomerania","Pomerania Occidental"],
+["Praga","Prague","Praga"],
+["Provença-Alpes-Costa Azul","Provence-Alpes-Côte d'Azur","Provenza-Alpes-Costa Azul"],
+["Região da Capital","Capital Region","Región de la Capital"],
+["Região do Lago Léman","Lake Geneva Region","Región del Lago Lemán"],
+["Renânia-Palatinado Sul","Southern Rhineland-Palatinate","Renania-Palatinado Sur"],
+["Riazã","Ryazan","Riazán"],
+["Riga e Pierīga","Riga and Pierīga","Riga y Pierīga"],
+["Ródano-Alpes","Rhône-Alpes","Ródano-Alpes"],
+["Salzburgo","Salzburg","Salzburgo"],
+["Santa Cruz (Świętokrzyskie)","Holy Cross (Świętokrzyskie)","Santa Cruz (Świętokrzyskie)"],
+["Sardenha","Sardinia","Cerdeña"],
+["Sarre","Saarland","Sarre"],
+["Sarátov","Saratov","Sarátov"],
+["Saxônia-Anhalt","Saxony-Anhalt","Sajonia-Anhalt"],
+["Sicília","Sicily","Sicilia"],
+["Silésia","Silesia","Silesia"],
+["Skopje","Skopje","Skopie"],
+["Småland e ilhas","Småland and the islands","Småland e islas"],
+["Subcarpácia","Subcarpathia","Subcarpacia"],
+["Sudeste (Morávia)","Southeast (Moravia)","Sureste (Moravia)"],
+["Sudeste (Sør-Østlandet)","Southeast (Sør-Østlandet)","Sureste (Sør-Østlandet)"],
+["Sudeste da Anatólia","Southeastern Anatolia","Anatolia Sudoriental"],
+["Sudoeste (Boêmia)","Southwest (Bohemia)","Suroeste (Bohemia)"],
+["Sudoeste-Oltênia","Southwest-Oltenia","Suroeste-Oltenia"],
+["Sul-Muntênia","South-Muntenia","Sur-Muntenia"],
+["Surrey, East e West Sussex","Surrey, East and West Sussex","Surrey, East y West Sussex"],
+["Suábia","Swabia","Suabia"],
+["Suécia Central-Norte","North Central Sweden","Suecia Centro-Norte"],
+["Suécia Central-Oriental","East Central Sweden","Suecia Centro-Oriental"],
+["Suécia Ocidental","Western Sweden","Suecia Occidental"],
+["Suécia do Sul","Southern Sweden","Suecia Meridional"],
+["Suíça Central","Central Switzerland","Suiza Central"],
+["Suíça Oriental","Eastern Switzerland","Suiza Oriental"],
+["São Petersburgo e Leningrado","Saint Petersburg and Leningrad","San Petersburgo y Leningrado"],
+["Sérvia Meridional e Oriental","Southern and Eastern Serbia","Serbia Meridional y Oriental"],
+["Tbilisi","Tbilisi","Tiflis"],
+["Tchetchênia","Chechnya","Chechenia"],
+["Tees Valley e Durham","Tees Valley and Durham","Tees Valley y Durham"],
+["Tessália","Thessaly","Tesalia"],
+["Tirol","Tyrol","Tirol"],
+["Tirol do Sul","South Tyrol","Tirol del Sur"],
+["Toscana","Tuscany","Toscana"],
+["Transcarpátia (Uzhhorod)","Transcarpathia (Uzhhorod)","Transcarpatia (Uzhhorod)"],
+["Transdanúbia Central","Central Transdanubia","Transdanubia Central"],
+["Transdanúbia Meridional","Southern Transdanubia","Transdanubia Meridional"],
+["Transdanúbia Ocidental","Western Transdanubia","Transdanubia Occidental"],
+["Transnístria","Transnistria","Transnistria"],
+["Trier","Trier","Tréveris"],
+["Turíngia","Thuringia","Turingia"],
+["Vale de Aosta","Aosta Valley","Valle de Aosta"],
+["Varsóvia (capital)","Warsaw (capital)","Varsovia (capital)"],
+["Viena","Vienna","Viena"],
+["Vilnius (capital)","Vilnius (capital)","Vilna (capital)"],
+["Voivodina","Vojvodina","Voivodina"],
+["Volgogrado","Volgograd","Volgogrado"],
+["Volínia (Lutsk)","Volyn (Lutsk)","Volinia (Lutsk)"],
+["Vorónej","Voronezh","Vorónezh"],
+["Vármia-Masúria","Warmian-Masurian","Varmia y Masuria"],
+["Vêneto","Veneto","Véneto"],
+["Zaporíjia","Zaporizhzhia","Zaporiyia"],
+["Zelândia","Zeeland","Zelanda"],
+["Zurique","Zurich","Zúrich"],
+["Ática","Attica","Ática"],
+["Épiro","Epirus","Epiro"],
+["Île-de-France","Île-de-France","Isla de Francia"],
+["Úmbria","Umbria","Umbría"],
+["Šumadija e Sérvia Ocidental","Šumadija and Western Serbia","Šumadija y Serbia Occidental"],
+["Abruzzo","Abruzzo","Abruzos"],
+["Liège","Liège","Lieja"],
+["União Ibérica","Iberian Union","Unión Ibérica"],
+["União de Kalmar","Kalmar Union","Unión de Kalmar"],
+["União Nórdica","Nordic Union","Unión Nórdica"],
+["Grande Alemanha","Greater Germany","Gran Alemania"],
+["Império Austro-Húngaro","Austro-Hungarian Empire","Imperio austrohúngaro"],
+["Iugoslávia","Yugoslavia","Yugoslavia"],
+["Tchecoslováquia","Czechoslovakia","Checoslovaquia"],
+["União Báltica","Baltic Union","Unión Báltica"],
+["Comunidade Polaco-Lituana","Polish-Lithuanian Commonwealth","Mancomunidad de Polonia-Lituania"],
+["Ilhas Britânicas","British Isles","Islas Británicas"],
+["União Transcaucasiana","Transcaucasian Union","Unión Transcaucásica"],
+["Grande Romênia","Greater Romania","Gran Rumanía"],
+["União Eslava Oriental","East Slavic Union","Unión Eslava Oriental"],
+["Grupo de Visegrado","Visegrád Group","Grupo de Visegrado"],
+["Império Carolíngio","Carolingian Empire","Imperio carolingio"],
+["União Latina","Latin Union","Unión Latina"],
+["União Mediterrânica","Mediterranean Union","Unión Mediterránea"],
+["Europa Atlântica","Atlantic Europe","Europa Atlántica"],
+["Aliança do Atlântico Norte","North Atlantic Alliance","Alianza del Atlántico Norte"],
+["Império do Mar do Norte","North Sea Empire","Imperio del Mar del Norte"],
+["Liga Hanseática","Hanseatic League","Liga Hanseática"],
+["Irmandade Fino-Estoniana","Finnish-Estonian Brotherhood","Hermandad Fino-Estonia"],
+["Mar Báltico Nórdico","Nordic Baltic Sea","Mar Báltico Nórdico"],
+["Grande Albânia","Greater Albania","Gran Albania"],
+["Grande Sérvia","Greater Serbia","Gran Serbia"],
+["União dos Bálcãs","Balkan Union","Unión de los Balcanes"],
+["União Adriática","Adriatic Union","Unión Adriática"],
+["Império Bizantino","Byzantine Empire","Imperio bizantino"],
+["Império Otomano","Ottoman Empire","Imperio otomano"],
+["Império Romano","Roman Empire","Imperio romano"],
+["Grande Anatólia","Greater Anatolia","Gran Anatolia"],
+["Aliança do Mar Negro","Black Sea Alliance","Alianza del Mar Negro"],
+["União dos Cárpatos","Carpathian Union","Unión de los Cárpatos"],
+["Grande Hungria","Greater Hungary","Gran Hungría"],
+["Confederação Alpina","Alpine Confederation","Confederación Alpina"],
+["Rus de Kiev","Kievan Rus'","Rus de Kiev"],
+["União Soviética","Soviet Union","Unión Soviética"],
+["Império Russo","Russian Empire","Imperio ruso"],
+["Europa Ocidental","Western Europe","Europa Occidental"],
+["Lotaríngia","Lotharingia","Lotaringia"],
+["Atlântico Nórdico","Nordic Atlantic","Atlántico Nórdico"],
+["Europa Alpina","Alpine Europe","Europa Alpina"],
+["Configurações rápidas (som, música, tela cheia)", "Quick settings (sound, music, fullscreen)", "Ajustes rápidos (sonido, música, pantalla completa)"],
+["Configurações rápidas", "Quick settings", "Ajustes rápidos"],
+["Gerencie som, tela, sua conta, senha e e-mail.", "Manage sound, screen, your account, password and e-mail.", "Gestiona sonido, pantalla, tu cuenta, contraseña y e-mail."],
+["Som, tela e opções", "Sound, screen and options", "Sonido, pantalla y opciones"],
+["Efeitos", "Effects", "Efectos"],
+["Música", "Music", "Música"],
+["Ligado", "On", "Activado"],
+["Mudo", "Muted", "Silenciado"],
+["Entrar em tela cheia", "Enter fullscreen", "Entrar en pantalla completa"],
+["Sair da tela cheia", "Exit fullscreen", "Salir de pantalla completa"],
+["Indisponível", "Unavailable", "No disponible"],
+["Tema", "Theme", "Tema"],
+["Outras opções", "Other options", "Otras opciones"],
+["Silenciar quando a aba ficar em segundo plano", "Mute when the tab is in the background", "Silenciar cuando la pestaña esté en segundo plano"],
+["Vibração em alertas (celular)", "Vibrate on alerts (phones)", "Vibración en alertas (móvil)"],
+["Reduzir animações", "Reduce animations", "Reducir animaciones"],
+["Restaurar padrões", "Restore defaults", "Restaurar valores"]
 ];
 var L=localStorage.getItem("lang");if(!LOC[L])L="en";
 function lang(){return L}
@@ -3416,9 +4387,19 @@ function compile(l){var ix=l==="en"?1:2,m={},keys=[];
   keys.sort(function(x,y){return y.length-x.length});
   var re=new RegExp(keys.map(function(k){return k.length<=5?"(?<![A-Za-zÀ-ú])"+esc(k)+"(?![A-Za-zÀ-ú])":esc(k)}).join("|"),"g");
   return{m:m,re:re}}
+var XMT={"en":{"Norte":"North","Sul":"South","Leste":"East","Oeste":"West","Centro":"Center","Nordeste":"Northeast","Noroeste":"Northwest","Sudeste":"Southeast","Sudoeste":"Southwest","Litoral":"Coast","Mediterrâneo":"Mediterranean","Leste e Centro":"East and Center"},"es":{"Norte":"Norte","Sul":"Sur","Leste":"Este","Oeste":"Oeste","Centro":"Centro","Nordeste":"Noreste","Noroeste":"Noroeste","Sudeste":"Sureste","Sudoeste":"Suroeste","Litoral":"Litoral","Mediterrâneo":"Mediterráneo","Leste e Centro":"Este y Centro"}};
+function pre(s,l){
+  s=s.replace(/^Você perdeu (.+) para (.+?)\.(.*)$/,function(m,a,b,c){return (l==="en"?"You lost ":"Perdiste ")+a+(l==="en"?" to ":" a ")+b+"."+c});
+  if(l==="en"){s=s.replace(/^ de (?=\d+ \(\+)/," of ");s=s.replace(/(\d) de (\d)/g,"$1 of $2");}
+  return s}
+function ord(s){return s.replace(/(\d+)º/g,function(m,n){var k=n%100,u=n%10,o=(k>=11&&k<=13)?"th":u===1?"st":u===2?"nd":u===3?"rd":"th";return n+o})}
 function tr(s,l){
   if(l==="pt"||!s||!/[A-Za-zÀ-ú]/.test(s))return s;
-  var c=tbl[l]||(tbl[l]=compile(l));return s.replace(c.re,function(x){return c.m[x]})}
+  var tt=s.trim(),xm=XMT[l]&&XMT[l][tt];if(xm!==undefined)return s.replace(tt,xm);
+  var cm=tt.match(/^(Ilha )?(Norte|Sul|Leste|Oeste|Centro|Nordeste|Noroeste|Sudeste|Sudoeste)( [IVX]+)?$/);
+  if(cm){var w=XMT[l][cm[2]],rn=cm[3]||"";return s.replace(tt,cm[1]?(l==="en"?"Island "+w+rn:"Isla "+w+rn):w+rn)}
+  s=pre(s,l);
+  var c=tbl[l]||(tbl[l]=compile(l));var r=s.replace(c.re,function(x){return c.m[x]});return l==="en"?ord(r).replace(/ e (?=[A-ZÀ-Ú])/g," and "):r.replace(/ e (?=[A-ZÀ-Ú])(?!I|Hi|Í)/g," y ")}
 var busy=false;
 function node(n){
   var v=n.nodeValue;if(n._t!==undefined&&v===n._t)return;
@@ -3456,5 +4437,110 @@ apply(L);
 window.setLang=apply;window.getLang=lang;
 })();
 </script>
+
+<style>
+#qsb{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:8000;width:42px;height:42px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.25rem;line-height:1;background:var(--panel);color:var(--ink);border:2px solid var(--line);box-shadow:0 3px 12px rgba(0,0,0,.3);opacity:.85}
+#repb{right:62px!important}
+#qsb:hover,#qsb[aria-expanded="true"]{opacity:1}
+#qsp{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 52px);z-index:8001;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 12px 36px rgba(0,0,0,.45);font:15px/1.4 system-ui,sans-serif}
+#qsp[hidden]{display:none}
+#qsp h3{margin:0 0 8px;font-size:1.05rem;display:flex;align-items:center;justify-content:space-between}
+#qsp h3 button{min-height:0;padding:0 8px;font-size:1.2rem;border:0;line-height:1.4}
+.st{display:flex;flex-direction:column;gap:10px;color:var(--ink,inherit)}
+.st .sr{display:flex;align-items:center;gap:10px;min-height:34px}
+.st .sr>span.l{flex:0 0 auto;min-width:0;font-weight:600}
+.st .sr input[type=range]{flex:1 1 auto;min-width:80px;width:auto;margin:0;padding:0;accent-color:#e0b04a;cursor:pointer;background:none;border:0;box-shadow:none}
+.st .sr output{flex:0 0 40px;text-align:right;font-variant-numeric:tabular-nums;opacity:.8;font-size:.9rem}
+.st .sr button{min-height:0;padding:4px 10px;font-size:.95rem;white-space:normal;max-width:58%;text-align:center;line-height:1.2}
+.st .sr{min-width:0}.st .sr input[type=range]{min-width:60px}
+.st .sr.chk{cursor:pointer}
+.st .sr.chk input{width:auto;margin:0;flex:0 0 auto;accent-color:#e0b04a;box-shadow:none}
+.st hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
+.st .sh{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;opacity:.65;margin-top:2px}
+html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition:none!important}
+</style>
+<script>
+(function(){
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
+function fsCan(){var de=document.documentElement;return !!(de.requestFullscreen||de.webkitRequestFullscreen)}
+function fsToggle(){var de=document.documentElement,rq=de.requestFullscreen||de.webkitRequestFullscreen;
+  try{if(fsEl()){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+  else if(rq){var p=rq.call(de);var lk=function(){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("landscape").catch(function(){})}catch(x){}};if(p&&p.then)p.then(lk,function(){});else lk()}}catch(e){}}
+function applyRm(){document.documentElement.classList.toggle("rm",ls("rm")==="1")}
+applyRm();
+function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e}
+function buildSettings(box){
+  var C=window.SFXCFG||{get:function(){return{sv:1,mv:.8,on:true,mu:false}},setSv:function(){},setMv:function(){},setOn:function(){},setMu:function(){},test:function(){}};
+  var w=el("div","st");box.appendChild(w);
+  function vol(icon,label,key,setV,setT){
+    var r=el("div","sr"),l=el("span","l",icon+" "+label),sl=el("input"),o=el("output"),tg=el("button");
+    sl.type="range";sl.min=0;sl.max=100;sl.step=1;sl.setAttribute("aria-label",label);tg.type="button";
+    sl.oninput=function(){setV(sl.value/100);o.textContent=sl.value+"%"};
+    sl.onchange=function(){if(key==="sv")C.test()};
+    tg.onclick=function(){setT(!C.get()[key==="sv"?"on":"mu"])};
+    r.appendChild(l);r.appendChild(sl);r.appendChild(o);r.appendChild(tg);w.appendChild(r);
+    return function(){var g=C.get(),v=key==="sv"?g.sv:g.mv,on=key==="sv"?g.on:g.mu;sl.value=Math.round(v*100);o.textContent=sl.value+"%";tg.textContent=on?"Ligado":"Mudo";tg.className=on?"on":"";sl.style.opacity=on?1:.55}}
+  var u1=vol("🔊","Efeitos","sv",C.setSv,C.setOn),u2=vol("🎵","Música","mv",C.setMv,C.setMu);
+  // tela cheia
+  var fr=el("div","sr"),fl=el("span","l","🖥️ Tela cheia"),fb=el("button");fb.type="button";fb.onclick=fsToggle;fr.appendChild(fl);var sp=el("span");sp.style.flex="1";fr.appendChild(sp);fr.appendChild(fb);w.appendChild(fr);
+  function uf(){if(!fsCan()){fb.textContent="Indisponível";fb.disabled=true;return}fb.textContent=fsEl()?"Sair da tela cheia":"Entrar em tela cheia"}
+  // tema
+  var tr=el("div","sr"),tl=el("span","l","🌓 Tema"),tb=el("button");tb.type="button";tb.onclick=function(){var t=document.getElementById("theme");if(t)t.click();setTimeout(ut,0)};tr.appendChild(tl);var s2=el("span");s2.style.flex="1";tr.appendChild(s2);tr.appendChild(tb);w.appendChild(tr);
+  function ut(){var t=document.getElementById("theme");tb.textContent=t?t.textContent:"🌙"}
+  w.appendChild(el("hr"));w.appendChild(el("div","sh","⚙ Outras opções"));
+  var ups=[];
+  function chk(label,get,set){var r=el("label","sr chk"),i=el("input");i.type="checkbox";i.onchange=function(){set(i.checked)};r.appendChild(i);r.appendChild(document.createTextNode(label));w.appendChild(r);ups.push(function(){i.checked=get()})}
+  chk("Silenciar quando a aba ficar em segundo plano",function(){return ls("bgmute")!=="0"},function(v){ls("bgmute",v?"1":"0")});
+  chk("Vibração em alertas (celular)",function(){return ls("vib")!=="0"},function(v){ls("vib",v?"1":"0");if(v&&navigator.vibrate)try{navigator.vibrate(60)}catch(e){}});
+  chk("Reduzir animações",function(){return ls("rm")==="1"},function(v){ls("rm",v?"1":"0");applyRm()});
+  chk("Mostrar o tutorial ao iniciar uma partida",function(){return !(window.tutIsOff&&window.tutIsOff())},function(v){window.tutOff&&window.tutOff(!v)});
+  var rs=el("div","sr"),rb=el("button");rb.type="button";rb.textContent="↺ Restaurar padrões";rb.onclick=function(){
+    C.setSv(1);C.setMv(.8);C.setOn(true);C.setMu(false);["bgmute","vib","rm"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});applyRm();sync()};rs.appendChild(rb);w.appendChild(rs);
+  function sync(){if(!document.body.contains(box))return false;u1();u2();uf();ut();ups.forEach(function(f){f()});return true}
+  function onEv(){if(!sync()){window.removeEventListener("sfxcfg",onEv);document.removeEventListener("fullscreenchange",onEv);document.removeEventListener("webkitfullscreenchange",onEv)}}
+  window.addEventListener("sfxcfg",onEv);document.addEventListener("fullscreenchange",onEv);document.addEventListener("webkitfullscreenchange",onEv);
+  var tt=document.getElementById("theme");if(tt)new MutationObserver(ut).observe(tt,{childList:true,characterData:true,subtree:true});
+  sync();setTimeout(sync,0)
+}
+window.buildSettings=buildSettings;
+// botão flutuante no canto + painel rápido
+var b=el("button");b.id="qsb";b.type="button";b.innerHTML="⚙️";b.title="Configurações rápidas (som, música, tela cheia)";b.setAttribute("aria-label","Configurações rápidas");b.setAttribute("aria-expanded","false");b.setAttribute("aria-controls","qsp");
+var pn=el("div");pn.id="qsp";pn.hidden=true;pn.setAttribute("role","dialog");pn.setAttribute("aria-label","Configurações rápidas");
+var h=el("h3",null,"<span>⚙️ Configurações</span>"),x=el("button",null,"×");x.type="button";x.setAttribute("aria-label","Fechar");h.appendChild(x);pn.appendChild(h);
+var inner=el("div");pn.appendChild(inner);
+document.body.appendChild(pn);document.body.appendChild(b);
+var built=false;
+function open(v){if(v&&!built){buildSettings(inner);built=true}pn.hidden=!v;b.setAttribute("aria-expanded",v?"true":"false");if(v)window.dispatchEvent(new Event("sfxcfg"))}
+b.onclick=function(){open(pn.hidden)};x.onclick=function(){open(false);b.focus()};
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!pn.hidden)open(false)});
+document.addEventListener("pointerdown",function(e){if(!pn.hidden&&!pn.contains(e.target)&&e.target!==b&&!b.contains(e.target))open(false)});
+})();
+</script>
+<style id="polish">
+button,.chips button,.seg button,select,input[type=checkbox],input[type=range]{transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .12s ease,opacity .18s ease,filter .18s ease}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:not(:disabled):not(.on):hover{filter:brightness(1.07);border-color:var(--brass)}
+button.primary:not(:disabled):hover,button.on:not(:disabled):hover{filter:brightness(1.12)}
+button:not(:disabled):active{transform:scale(.95);filter:brightness(.94);box-shadow:inset 0 2px 6px rgba(0,0,0,.22)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--brass);outline-offset:2px;border-radius:8px}
+input,textarea,select{transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
+body,.app,header#top,.pop,#qsp{transition:background-color .3s ease,color .3s ease,border-color .3s ease}
+@keyframes plIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes plFade{from{opacity:0}to{opacity:1}}
+.pop:not([hidden]),#qsp:not([hidden]),#cf:not([hidden]) .cfc,#pm:not([hidden]) .pmc,#mp:not([hidden]) .mpc,#ms:not([hidden]) .mpc{animation:plIn .22s ease-out both}
+#ov[style*="flex"],#cf:not([hidden]),#pm:not([hidden]),#ms:not([hidden]),#mp:not([hidden]),#lbm:not([hidden]){animation:plFade .2s ease-out both}
+#qsb{transition:transform .2s ease,opacity .2s,box-shadow .2s,background-color .2s}
+#qsb:hover{transform:rotate(45deg) scale(1.06)}#qsb:active{transform:rotate(90deg) scale(.94)}
+#qsb[aria-expanded="true"]{transform:rotate(60deg)}
+.st .sr input[type=range]{height:22px}
+.st .sr output,.st .sr>span.l{white-space:nowrap}
+.st .sr>span.l{min-width:92px}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* corrige: painel de conta aparecia por cima do ranking (o :has(>.af) com !important anulava o hidden) */
+#lb-acc[hidden],#lb-acc[hidden]:has(>.af),#lb-rk[hidden]{display:none!important}
+</style>
 </body>
 </html>
