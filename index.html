@@ -2142,13 +2142,15 @@ function gData(d){
   if(d.t==="f"||d.t==="s"||d.t==="rs")mpApply(d);
   else if(d.t==="log")logDom(d.m);
   else if(d.t==="over")endMP(d.w);
+  else if(d.t==="rev"){logDom("💀 Seu país foi eliminado. Escolha outro país para voltar ao jogo.");showRevPick()}
+  else if(d.t==="revd"){var nc=+d.c;if(nc>=0&&nc<C.length){S.me=nc;S.sel=nc;S.selR=-1;S.mv=-1;hideRev();lastAk="";logDom("♻ Você voltou ao jogo comandando "+C[nc].n+".");render()}}
   else if(d.t==="prop"){
     showProp(d.k,d.from,function(ok){MP.send({t:"propr",k:d.k,from:d.from,ok:ok})});
   }
 }
 function hostLeft(m){clearSess();clearInterval(timer);if(S)S.over=true;closePops();netShow("");$("ot").textContent="Conexão perdida";$("od").textContent=m||"O host saiu da partida.";$("ov").style.display="flex"}
 function endMP(w){
-  clearSess();S.over=true;if(w>=0)SFX.p(w===S.me?"win":"lose");clearInterval(timer);closePops();
+  try{hideRev()}catch(e){}clearSess();S.over=true;if(w>=0)SFX.p(w===S.me?"win":"lose");clearInterval(timer);closePops();
   $("ot").textContent=w<0?"Fim de jogo":w===S.me?"Vitória!":"Derrota";
   $("od").textContent=(w<0?"Nenhum jogador sobrou.":w===S.me?"Você venceu a partida!":(S.pn&&S.pn[w]?S.pn[w]+" ("+C[w].n+")":C[w].n)+" venceu a partida.")+" Tempo de jogo: "+Math.floor(S.time)+" dias.";
   $("ov").style.display="flex";
@@ -2162,11 +2164,14 @@ function mpCheck(){
     var n=0;for(i=0;i<NR;i++)if(S.own[i]===h)n++;
     var mine=S.arm.some(function(a){return a.f===h});
     if(n===NR){mpOver(h);return}
-    if(n===0&&!mine){S.out.push(h);log("💀 "+C[h].n+" foi eliminado da partida.");
+    if(n===0&&!mine&&S.rev){S.dead.push(h);S.hum=S.hum.filter(function(x){return x!==h});log("💀 "+C[h].n+" foi eliminado da partida.");
+      if(h===S.me){logDom("💀 Seu país foi eliminado. Escolha outro país para voltar ao jogo.");showRevPick()}else MP.toC(h,{t:"rev"})}
+    else if(n===0&&!mine){S.out.push(h);log("💀 "+C[h].n+" foi eliminado da partida.");
       if(h===S.me)logDom("💀 Seu país foi eliminado. Você continua assistindo à partida.");else MP.toC(h,{t:"log",m:"💀 Seu país foi eliminado. Você continua assistindo à partida."})}
     else alive.push(h);
   });
   if(S.over)return;
+  if(S.rev)return;
   if(S.hum0>1&&alive.length<=1)mpOver(alive.length?alive[0]:-1);
   else if(S.hum0===1&&S.out.length)mpOver(-1);
 }
@@ -2275,7 +2280,7 @@ function mpRespond0(k,from,to,ok){
 
 /* ===== MULTIPLAYER · etapa 1: sala, código de 6 dígitos e lobby ===== */
 (function(){
-  var wd=null,hbT=null,reconTimer=null,gen=0,ready=false,reconN=0,lastRx=0,rtt=0,aiLvl=1.8,MAXP=4,PRE="imperio-eu-",PJ="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
+  var wd=null,hbT=null,reconTimer=null,gen=0,ready=false,reconN=0,lastRx=0,rtt=0,aiLvl=1.8,MAXP=4,rev=false,PRE="imperio-eu-",PJ="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
   var el=$("mp"),peer=null,role=null,conn=null,players=[],list=[],you=0,code="",name="",step="name",dead=false;
   var scr={name:$("mp-name"),choice:$("mp-choice"),join:$("mp-join"),lobby:$("mp-lobby")};
   $("mp-ver").textContent=GAME_LABEL;
@@ -2366,6 +2371,7 @@ function mpRespond0(k,from,to,ok){
   function resync(p,resume,rejoin){
     var full={f:mpFast(true),s:mpSlow()};
     if(!p.conn||!p.conn.open)return;
+    if(S&&S.dead&&S.dead.indexOf(p.c)>=0)setTimeout(function(){try{p.conn.send({t:"rev"})}catch(e){}},1500);
     if(resume)p.conn.send({t:"rs",f:full.f,s:full.s,ver:GAME_HASH,vl:GAME_LABEL});
     else p.conn.send({t:"start",me:p.c,hum:S.hum,pn:S.pn,diff:diff,map:curMap,snap:full,rejoin:!!rejoin,ver:GAME_HASH,vl:GAME_LABEL});
   }
@@ -2385,7 +2391,7 @@ function mpRespond0(k,from,to,ok){
   function hostDel(p,d){var id=String(d&&d.id||""),i;for(i=chatLog.length-1;i>=0;i--){if(chatLog[i].id===id){if(chatLog[i].o&&chatLog[i].o===p.cid){chatLog.splice(i,1);chatRemove(id);mpBcast({t:"chatdel",id:id})}break}}}
   function hostData(p,d){if(!d||typeof d!=="object")return;
     if(d.t==="chat"){hostChat(p,d);return}if(d.t==="chatdel"){hostDel(p,d);return}
-    if(MP&&MP.started){if(d.t==="cmd")hostCmd(p,d);else if(d.t==="mv")hostMv(p,d);else if(d.t==="propr")mpRespond(String(d.k),+d.from,p.c,!!d.ok);return}
+    if(MP&&MP.started){if(d.t==="cmd")hostCmd(p,d);else if(d.t==="mv")hostMv(p,d);else if(d.t==="propr")mpRespond(String(d.k),+d.from,p.c,!!d.ok);else if(d.t==="revpick"){if(!MP.revive(p.c,+d.c))MP.toC(p.c,{t:"log",m:"Esse país não está disponível agora. Escolha outro."})}return}
     if(d.t==="hello"){p.n=String(d.name||"Jogador").slice(0,14);bc()}
     else if(d.t==="pick"){var c=+d.c;
       if(c===-1||(c>=0&&c<C.length&&!players.some(function(q){return q!==p&&q.c===c}))){p.c=c;bc()}}}
@@ -2397,7 +2403,7 @@ function mpRespond0(k,from,to,ok){
     bc()}
   function bc(){
     list=players.map(function(q){return{n:q.n,c:q.c,k:q.cid}});chatMe=(players[0]&&players[0].cid)||"";
-    players.forEach(function(q,i){if(q.conn&&q.conn.open)q.conn.send({t:"lobby",players:list,you:i,code:code,max:MAXP,ai:aiLvl,map:curMap,ver:GAME_HASH,vl:GAME_LABEL})});
+    players.forEach(function(q,i){if(q.conn&&q.conn.open)q.conn.send({t:"lobby",players:list,you:i,code:code,max:MAXP,ai:aiLvl,rev:rev,map:curMap,ver:GAME_HASH,vl:GAME_LABEL})});
     you=0;render();
   }
 
@@ -2447,7 +2453,7 @@ function mpRespond0(k,from,to,ok){
     ready=true;reconN=0;clearTimeout(reconTimer);reconTimer=null;saveSess(role,code,name,PID);
     if(d.t==="start"){gStart(d);return}
     if(MP&&MP.started){gData(d);return}
-    if(d.t==="lobby"){list=d.players;you=d.you;chatMe=(list[you]&&list[you].k)||"";code=d.code;if(d.ai)aiLvl=d.ai;if(d.max)MAXP=d.max;if(d.map&&d.map!==curMap){curMap=d.map;loadMap(d.map)}if(step!=="lobby")show("lobby");render()}
+    if(d.t==="lobby"){list=d.players;you=d.you;chatMe=(list[you]&&list[you].k)||"";code=d.code;if(d.ai)aiLvl=d.ai;rev=!!d.rev;if(d.max)MAXP=d.max;if(d.map&&d.map!==curMap){curMap=d.map;loadMap(d.map)}if(step!=="lobby")show("lobby");render()}
   }
   function verFail(vl){
     var m="Não é a mesma versão de jogo. A sala usa "+(vl||"outra versão")+" e você está na "+GAME_LABEL+". Feche e abra o jogo de novo (ou limpe o cache) para atualizar.";
@@ -2513,6 +2519,7 @@ function mpRespond0(k,from,to,ok){
       b.disabled=!m.ok||role!=="host";if(m.id===curMap)b.className="on";b.onclick=function(){setMap(m.id)};mb.appendChild(b)});
     document.querySelectorAll("#mp-ai [data-ai]").forEach(function(b){b.classList.toggle("on",+b.dataset.ai===aiLvl);b.disabled=role!=="host"});
     document.querySelectorAll("#mp-max [data-mx]").forEach(function(b){b.classList.toggle("on",+b.dataset.mx===MAXP);b.disabled=role!=="host"||+b.dataset.mx<list.length});
+    var rb=$("mp-rev");if(rb){rb.textContent="♻ Reviver: "+(rev?"ligado":"desligado");rb.classList.toggle("on",rev);rb.disabled=role!=="host";rb.title="Se ligado, quem perder o país volta e escolhe um país que esteja com a IA"}
     var st=$("mp-start");
     if(role==="host"){st.hidden=false;st.disabled=false;st.textContent="▶ Iniciar partida"}
     else{st.hidden=false;st.disabled=true;st.textContent="Aguardando o host iniciar…"}
@@ -2525,11 +2532,21 @@ function mpRespond0(k,from,to,ok){
     var hum=players.map(function(p){return p.c}),pn={};players.forEach(function(p){pn[p.c]=p.n});
     el.hidden=true;diff=aiLvl;
     init();
-    S.hum=hum.slice();S.hum0=hum.length;S.out=[];S.pn=pn;
+    S.hum=hum.slice();S.hum0=hum.length;S.out=[];S.pn=pn;S.rev=rev;S.dead=[];
     MP={role:"host",started:true,hostC:hum[0],cd:true,logq:[],pend:{},last:0,
       bcast:mpBcast,
       toC:function(c,o){players.forEach(function(q,i){if(i>0&&q.c===c&&q.conn&&q.conn.open)q.conn.send(o)})},
       kicked:{},lastF:0,lastS:0,lastOwn:"",
+      revive:function(oldC,newC){
+        var p=null;players.forEach(function(q){if(q.c===oldC)p=q});
+        if(!p||!S||S.over||!S.rev||!S.dead||S.dead.indexOf(oldC)<0)return false;
+        if(S.hum.indexOf(newC)>=0||alive().indexOf(newC)<0)return false;
+        S.dead=S.dead.filter(function(x){return x!==oldC});
+        delete S.pn[oldC];p.c=newC;S.hum.push(newC);S.pn[newC]=p.n;if(p===players[0])this.hostC=newC;
+        log("♻ "+p.n+" voltou ao jogo comandando "+C[newC].n+".");chatSys(p.n+" voltou à partida.");
+        if(p===players[0]){S.me=newC;S.sel=newC;S.selR=-1;S.mv=-1;hideRev();lastAk="";render()}
+        else{try{p.conn.send({t:"revd",c:newC})}catch(e){}}
+        this.flush();return true},
       sendF:function(){var os=S.own.join(","),w=os!==this.lastOwn;this.lastOwn=os;mpBcast({t:"f",j:mpFast(w),lg:this.logq.splice(0)})},
       tickNet:function(){var n=Date.now();
         if(n-this.lastS>=1500){this.lastS=n;this.lastF=n;this.sendF();mpBcast({t:"s",j:mpSlow()})}
@@ -2555,6 +2572,7 @@ function mpRespond0(k,from,to,ok){
     if(d.rejoin)MP.cd=false;else mpCountdown(function(){MP.cd=false});
   }
   $("mp-start").onclick=startGame;
+  $("mp-rev").onclick=function(){if(role!=="host")return;rev=!rev;bc()};
   document.querySelectorAll("#mp-ai [data-ai]").forEach(function(b){b.onclick=function(){if(role!=="host")return;aiLvl=+b.dataset.ai;bc()}});
   document.querySelectorAll("#mp-max [data-mx]").forEach(function(b){b.onclick=function(){if(role!=="host"||+b.dataset.mx<players.length)return;MAXP=+b.dataset.mx;bc()}});
   $("mp-copy").onclick=function(){
@@ -3619,7 +3637,7 @@ var T=[
 ["Não consegui reconectar à partida.","Couldn't reconnect to the match.","No pude reconectarme a la partida."],
 ["Perdi a conexão com a sala.","Lost the connection to the room.","Perdí la conexión con la sala."],
 [" (você)"," (you)"," (tú)"],
-["Escolhido por ","Chosen by ","Elegido por "],["Reviver: desligado","Revive: off","Revivir: desactivado"],["Reviver: ligado","Revive: on","Revivir: activado"],["Vaga aberta","Open slot","Plaza libre"],["escolhendo país…","choosing a country…","eligiendo país…"],["escolhendo","choosing","eligiendo"],["Expulsar da sala","Kick from the room","Expulsar de la sala"],[" (em breve)"," (coming soon)"," (próximamente)"],["Jogador","Player","Jugador"],
+["Escolhido por ","Chosen by ","Elegido por "],["Esse país não está disponível agora. Escolha outro.","That country isn't available right now. Pick another one.","Ese país no está disponible ahora. Elige otro."],[" voltou ao jogo comandando "," returned to the game commanding "," volvió al juego al mando de "],["Você voltou ao jogo comandando ","You returned to the game commanding ","Volviste al juego al mando de "],["Seu país foi eliminado. Escolha outro país para voltar ao jogo.","Your country was eliminated. Pick another country to get back into the game.","Tu país fue eliminado. Elige otro país para volver al juego."],["Se ligado, quem perder o país volta e escolhe um país que esteja com a IA","If on, a player who loses their country comes back and picks a country controlled by the AI","Si está activado, quien pierda su país vuelve y elige un país controlado por la IA"],["Reviver: desligado","Revive: off","Revivir: desactivado"],["Reviver: ligado","Revive: on","Revivir: activado"],["Vaga aberta","Open slot","Plaza libre"],["escolhendo país…","choosing a country…","eligiendo país…"],["escolhendo","choosing","eligiendo"],["Expulsar da sala","Kick from the room","Expulsar de la sala"],[" (em breve)"," (coming soon)"," (próximamente)"],["Jogador","Player","Jugador"],
 ["Todos precisam escolher um país antes de começar.","Everyone must choose a country before starting.","Todos deben elegir un país antes de empezar."],
 ["Voltando para a sala ","Returning to room ","Volviendo a la sala "],
 ["Sem internet para voltar à sala. Tente de novo.","No internet to return to the room. Try again.","Sin internet para volver a la sala. Inténtalo de nuevo."],
