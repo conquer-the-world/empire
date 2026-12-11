@@ -1380,7 +1380,7 @@ function dlp(a,b){var d=(a/b-1)*100;return " <small class='muted'>("+(d>=0?"+":"
 function fg(g){return g>=1000?(g/1000).toFixed(2).replace(".",DS())+" tri":Math.round(g)+" bi"}
 function init(){
   S={me:-1,own:[],tr:[],arm:[],ai:[],aggr:[],rel:[],cd:[],pop:[],gdp:[],rp:[],rg:[],att:{},hp:[],mv:-1,war:{},ally:{},truce:{},sel:-1,selR:-1,pct:.75,speed:1,paused:false,over:false,time:0,day:0,hold:false,ack:{},def:[],gue:[],nav:[],air:[],nf:[],af:[],base:[],bld:{},capt:{},chaos:[],helpCd:[],cq:[],pcd:{}};
-  var i,j;
+  var i,j;restoreCaps();
   for(j=0;j<NR;j++){var f=R[j].f;S.own[j]=f;S.pop[j]=R[j].pop;S.gdp[j]=R[j].gdp;S.rp[j]=.001+Math.random()*.007;S.rg[j]=.015+Math.random()*.02;S.tr[j]=Math.max(NEWTR?Math.max(3,Math.min(6,Math.floor(1.6*TS*2*(10+5*C[f].w)/C[f].nr))):6,Math.round(TS*2*(10+5*C[f].w)*R[j].sh));S.hp[j]=100}
   for(i=0;i<N;i++){S.def[i]=S.gue[i]=S.nav[i]=S.air[i]=0;S.nf[i]=S.af[i]=0;S.base[i]=0;S.chaos[i]=0;S.helpCd[i]=0;S.ai[i]=3+Math.random()*6;S.aggr[i]=.8+Math.random()*.7;S.rel[i]=40+Math.random()*20;S.cd[i]=0}
   $("log").innerHTML="";$("hint").textContent=HINT;lastAk="";lastSel=-2;lastSelR=-2;render();
@@ -1452,7 +1452,27 @@ function askAllies(f,verb,go){
   }
   showCf(t,x,ok,function(){S.ack[f]=sig;go()});
 }
-function peace(a,b){delete S.war[key(a,b)];S.truce[key(a,b)]=S.time+60;log("Paz entre "+nm(a)+" e "+w2(b)+". Trégua de 60 dias.")}
+/* ===== Capital móvel: se a paz é feita com a capital ocupada pelo parceiro, sorteia nova capital entre as regiões restantes ===== */
+function setCapital(f,r){
+  var old=CAPR[f];if(old===r)return;
+  if(CAPI[old]===f)CAPI[old]=-1;
+  CAPR[f]=r;CAPI[r]=f;
+  if(CS[f]){CS[f].setAttribute("x",R[r].x);CS[f].setAttribute("y",R[r].y+3)}
+  if(CD[f]){CD[f].setAttribute("x",R[r].x);CD[f].setAttribute("y",R[r].y+11.5)}
+  try{if(RP[r])$("reg").appendChild(RP[r])}catch(e){}
+  lastAk="";
+}
+function restoreCaps(){if(!CAPR.__o){CAPR.__o=CAPR.slice();return}var f;for(f=0;f<CAPR.length;f++)if(CAPR[f]!==CAPR.__o[f])setCapital(f,CAPR.__o[f])}
+function syncCaps(a){if(!a)return;var f;for(f=0;f<a.length;f++)if(a[f]>=0&&a[f]!==CAPR[f])setCapital(f,a[f])}
+function recapAfterPeace(f,o){
+  var r=CAPR[f];if(r===undefined||r<0||S.own[r]!==o)return;
+  var cand=[],j;for(j=0;j<NR;j++)if(S.own[j]===f&&CAPI[j]<0)cand.push(j);
+  if(!cand.length)return;
+  var nr=cand[Math.floor(Math.random()*cand.length)],had=S.def[f]>0;
+  setCapital(f,nr);delete S.capt[f];S.chaos[f]=0;if(had)S.def[f]=1;
+  log("🏛 Nova capital de "+nm(f)+": "+R[nr].n+" (sorteada entre as regiões restantes)."+(had?" Defesas voltam ao nível 1.":""));
+}
+function peace(a,b){delete S.war[key(a,b)];S.truce[key(a,b)]=S.time+60;log("Paz entre "+nm(a)+" e "+w2(b)+". Trégua de 60 dias.");recapAfterPeace(a,b);recapAfterPeace(b,a)}
 function tgt(){return S.selR>=0?S.own[S.selR]:S.sel}
 function closePops(){["mu","rkp"].forEach(function(i){var e=$(i);if(e)e.hidden=true});cfGo=null;cfDecl=null;$("cf").hidden=true;if(S)S.hold=false}
 function warLost(f){if(capLost(f))return true;var n=0;for(var j=0;j<NR;j++)if(S.own[j]===f)n++;return n<C[f].nr*.7}
@@ -2066,11 +2086,11 @@ function mpFast(withOwn){
 function mpSlow(){
   var r3=function(v){return Math.round(v*1000)/1000};
   return JSON.stringify({own:S.own,hp:S.hp.map(r1),pop:S.pop.map(r3),gdp:S.gdp.map(r1),rel:S.rel.map(r1),nf:S.nf.map(r1),af:S.af.map(r1),base:S.base.map(r1),
-    war:S.war,ally:S.ally,truce:S.truce,def:S.def,gue:S.gue,nav:S.nav,air:S.air,bld:S.bld,capt:S.capt,chaos:S.chaos,hum:S.hum,pcd:S.pcd,pn:S.pn});
+    war:S.war,ally:S.ally,truce:S.truce,def:S.def,gue:S.gue,nav:S.nav,air:S.air,bld:S.bld,capt:S.capt,chaos:S.chaos,hum:S.hum,pcd:S.pcd,pn:S.pn,capr:CAPR});
 }
 function mpApplyStr(str){
   var o=JSON.parse(str);
-  for(var k in o){if(k==="paused")S.paused=!!o.paused;else S[k]=o[k]}
+  for(var k in o){if(k==="paused")S.paused=!!o.paused;else if(k==="capr")syncCaps(o.capr);else S[k]=o[k]}
 }
 function mpApply(d){
   if(d.f)mpApplyStr(d.f);if(d.s)mpApplyStr(d.s);if(d.j)mpApplyStr(d.j);
@@ -2516,8 +2536,8 @@ function mpRespond0(k,from,to,ok){
       if(dis)b.title="Escolhido por "+list[o].n;else if(b.title)b.removeAttribute("title");
       b.onclick=function(){pick(o===you?-1:c)}});
     var mb=$("mp-mapb"),mk=MAPS.map(function(m){return m.id+m.n+(m.ok?"":"!")}).join("|");
-    if(mb._mk!==mk||!mb.children.length){mb.innerHTML="";MAPS.forEach(function(m){var b=document.createElement("button");b.type="button";b.dataset.m=m.id;b.textContent=m.n+(m.ok?"":" (em breve)");mb.appendChild(b)});mb._mk=mk}
-    MAPS.forEach(function(m,i){var b=mb.children[i];b.classList.toggle("on",m.id===curMap);b.disabled=!m.ok||role!=="host";b.onclick=function(){setMap(m.id)}});
+    if(mb._mk!==mk||!mb.querySelectorAll(":scope>button").length){mb.innerHTML="";MAPS.forEach(function(m){var b=document.createElement("button");b.type="button";b.dataset.m=m.id;b.textContent=m.n+(m.ok?"":" (em breve)");mb.appendChild(b)});mb._mk=mk}
+    MAPS.forEach(function(m,i){var b=mb.querySelectorAll(":scope>button")[i];if(!b)return;b.classList.toggle("on",m.id===curMap);b.disabled=!m.ok||role!=="host";b.onclick=function(){setMap(m.id)}});
     document.querySelectorAll("#mp-ai [data-ai]").forEach(function(b){b.classList.toggle("on",+b.dataset.ai===aiLvl);b.disabled=role!=="host"});
     document.querySelectorAll("#mp-max [data-mx]").forEach(function(b){b.classList.toggle("on",+b.dataset.mx===MAXP);b.disabled=role!=="host"||+b.dataset.mx<list.length});
     var rb=$("mp-rev");if(rb){rb.textContent="♻ Reviver: "+(rev?"ligado":"desligado");rb.classList.toggle("on",rev);rb.disabled=role!=="host";rb.title="Se ligado, quem perder o país volta e escolhe um país que esteja com a IA"}
@@ -3541,7 +3561,7 @@ var T=[
 [" entrarão"," will join"," entrarán"],
 [" entrará"," will join"," entrará"],
 [" na guerra contra você."," the war against you."," en la guerra contra ti."],
-["Paz entre ","Peace between ","Paz entre "],
+["Paz entre ","Peace between ","Paz entre "],["Nova capital de ","New capital of ","Nueva capital de "],[" (sorteada entre as regiões restantes)."," (drawn among the remaining regions)."," (sorteada entre las regiones restantes)."],[" Defesas voltam ao nível 1."," Defenses go back to level 1."," Las defensas vuelven al nivel 1."],
 [". Trégua de 60 dias.",". 60-day truce.",". Tregua de 60 días."],
 ["Há uma trégua em vigor com ","There is a truce in force with ","Hay una tregua vigente con "],
 [" recusou: a guerra começou há pouco tempo."," refused: the war started only recently."," rechazó: la guerra empezó hace poco."],
