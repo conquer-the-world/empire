@@ -929,7 +929,7 @@ window.SFX={p:function(n){if(!on||!P[n])return;var now=Date.now();if(last[n]&&no
 var CH=[[220,262,330],[175,220,262],[196,247,294],[165,208,247]];
 function bar(){if(!mu||!ctx)return;var c=ctx,t=c.currentTime+.05,ch=CH[mi%4];mi++;
  ch.forEach(function(f,i){T(c,f/2,3.6,"sine",.05,t,0,mg);T(c,f,.5,"triangle",.035,t+i*.5+.4,0,mg);T(c,f*2,.4,"triangle",.02,t+i*.5+2,0,mg)})}
-function music(){if(mt){clearInterval(mt);mt=null}if(!mu)return;var c=C();if(!c)return;if(!mg){mg=c.createGain();mg.gain.value=mv;mg.connect(c.destination)}bar();mt=setInterval(bar,3600)}
+function music(){if(mt){clearInterval(mt);mt=null}if(!mu){if(mg){var o=mg;mg=null;try{o.gain.cancelScheduledValues(0);o.gain.setValueAtTime(o.gain.value,o.context.currentTime);o.gain.linearRampToValueAtTime(0,o.context.currentTime+.12)}catch(e){}setTimeout(function(){try{o.disconnect()}catch(e){}},200)}return}var c=C();if(!c)return;if(!mg){mg=c.createGain();mg.gain.value=mv;mg.connect(c.destination)}bar();mt=setInterval(bar,3600)}
 function ui(){var a=document.getElementById("snd"),b=document.getElementById("mus");if(a){a.textContent=on?"🔊":"🔇";a.style.opacity=on?1:.6}if(b){b.style.opacity=mu?1:.5;b.title=mu?"Música ligada":"Música desligada"}try{window.dispatchEvent(new Event("sfxcfg"))}catch(e){}}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button");if(!b)return;if(b.id==="snd"){on=!on;ls("sfx",on?"1":"0");ui();if(on)SFX.p("click");return}
  if(b.id==="mus"){mu=!mu;ls("mus",mu?"1":"0");ui();music();return}SFX.p("click")},true);
@@ -3654,6 +3654,7 @@ var T=[
 ["Entrando…","Signing in…","Entrando…"],
 [" vez!"," time!"," vez!"],
 [" vezes!"," times!"," veces!"],
+[" vez!"," time!"," vez!"],["Jogado ","Played ","¡Jugado "],
 ["Jogado 0 vezes!","Played 0 times!","¡Jugado 0 veces!"],
 ["Relatório enviado. Obrigado! ✔","Report sent. Thank you! ✔","Informe enviado. ¡Gracias! ✔"],
 ["Enviando relatório…","Sending report…","Enviando informe…"],
@@ -4363,7 +4364,7 @@ var T=[
 ["Gerencie som, tela, sua conta, senha e e-mail.", "Manage sound, screen, your account, password and e-mail.", "Gestiona sonido, pantalla, tu cuenta, contraseña y e-mail."],
 ["Som, tela e opções", "Sound, screen and options", "Sonido, pantalla y opciones"],
 ["Efeitos", "Effects", "Efectos"],
-["Música", "Music", "Música"],
+["Música", "Music", "Música"],["Música ligada","Music on","Música activada"],["Música desligada","Music off","Música desactivada"],
 ["Ligado", "On", "Activado"],
 ["Mudo", "Muted", "Silenciado"],
 ["Entrar em tela cheia", "Enter fullscreen", "Entrar en pantalla completa"],
@@ -4505,10 +4506,10 @@ function buildSettings(box){
 }
 window.buildSettings=buildSettings;
 // botão flutuante no canto + painel rápido
-var b=el("button");b.id="qsb";b.type="button";b.innerHTML="⚙️";b.title="Configurações rápidas (som, música, tela cheia)";b.setAttribute("aria-label","Configurações rápidas");b.setAttribute("aria-expanded","false");b.setAttribute("aria-controls","qsp");
-var pn=el("div");pn.id="qsp";pn.hidden=true;pn.setAttribute("role","dialog");pn.setAttribute("aria-label","Configurações rápidas");
+var b=el("button");b.id="qsb";b.type="button";b.innerHTML="⚙️";function qsl(){var l="pt";try{l=window.getLang?getLang():"pt"}catch(e){}var T={en:["Quick settings (sound, music, fullscreen)","Quick settings"],es:["Ajustes rápidos (sonido, música, pantalla completa)","Ajustes rápidos"]}[l]||["Configurações rápidas (som, música, tela cheia)","Configurações rápidas"];b.title=T[0];b.setAttribute("aria-label",T[1]);pn.setAttribute("aria-label",T[1])}b.setAttribute("aria-expanded","false");b.setAttribute("aria-controls","qsp");
+var pn=el("div");pn.id="qsp";pn.hidden=true;pn.setAttribute("role","dialog");
 var h=el("h3",null,"<span>⚙️ Configurações</span>"),x=el("button",null,"×");x.type="button";x.setAttribute("aria-label","Fechar");h.appendChild(x);pn.appendChild(h);
-var inner=el("div");pn.appendChild(inner);
+var inner=el("div");pn.appendChild(inner);qsl();setInterval(qsl,1500);
 document.body.appendChild(pn);document.body.appendChild(b);
 var built=false;
 function open(v){if(v&&!built){buildSettings(inner);built=true}pn.hidden=!v;b.setAttribute("aria-expanded",v?"true":"false");if(v)window.dispatchEvent(new Event("sfxcfg"))}
