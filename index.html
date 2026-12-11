@@ -1401,7 +1401,7 @@ function pick(i){
   if(i===S.sel&&S.selR>=0)return;
   S.sel=i;S.selR=-1;lastAk="";render();
 }
-function xsend(src,j){if(MP&&MP.role==="guest"){MP.send({t:"mv",src:src,j:j,pct:S.pct});return true}return send(src,j,S.pct)}
+function xsend(src,j){var ok;if(MP&&MP.role==="guest"){MP.send({t:"mv",src:src,j:j,pct:S.pct});ok=true}else ok=send(src,j,S.pct);if(ok&&window.__tutSent)window.__tutSent();return ok}
 function clickReg(j){var wi=inAct;inAct=true;try{clickReg0(j)}finally{inAct=wi}if(MP&&MP.flush)MP.flush()}
 function clickReg0(j){
   if(S.me<0||S.over)return;
@@ -2488,6 +2488,8 @@ function mpRespond0(k,from,to,ok){
       players[0].c=c;bc()}
     else if(conn&&conn.open)conn.send({t:"pick",c:c});
   }
+  function sortCtr(){var g=$("mp-ctr");if(!g)return;var l="pt";try{l=window.getLang?getLang():"pt"}catch(e){}var bs=[].slice.call(g.children);bs.sort(function(a,b){return a.textContent.localeCompare(b.textContent,l)});bs.forEach(function(b){g.appendChild(b)})}
+  var _rl=window.__relang;window.__relang=function(){try{_rl&&_rl()}catch(e){}setTimeout(sortCtr,60)};
   var ord=[];function mkOrd(){ord=C.map(function(c,i){return i}).sort(function(a,b){return C[a].n.localeCompare(C[b].n,"pt")})}
   function render(){
     $("mp-code").textContent=code.slice(0,3)+" "+code.slice(3);
@@ -2499,7 +2501,7 @@ function mpRespond0(k,from,to,ok){
         var s=document.createElement("span");s.textContent=p.c>=0?C[p.c].n:"escolhendo país…";d.appendChild(b);d.appendChild(s);if(role==="host"&&i>0){var kb=document.createElement("button");kb.type="button";kb.className="kickb";kb.textContent="✖ Expulsar";kb.title="Expulsar da sala";(function(ii){kb.onclick=function(){kickPlayer(ii)}})(i);d.appendChild(kb)}}
       else d.textContent="Vaga aberta";
       sl.appendChild(d)}
-    var g=$("mp-ctr");g.innerHTML="";mkOrd();ord.forEach(function(c){
+    var g=$("mp-ctr");g.innerHTML="";mkOrd();setTimeout(sortCtr,40);ord.forEach(function(c){
       var own=-1;list.forEach(function(p,i){if(p.c===c)own=i});
       var b=document.createElement("button");b.type="button";b.textContent=C[c].n;
       if(own===you)b.className="on";
@@ -2616,6 +2618,7 @@ function showStats_(win,k){
   el.appendChild(g);if(tot){var o=document.createElement("div");o.className="tot";o.textContent=tot;el.appendChild(o)}
   $("ov").className=win?"win":"lose"}
 window.__tutInfo=function(){return{uw:UW(),map:curMap,mapn:MAPN}};
+window.__tutState=function(){return S?{me:S.me,selR:S.selR,mv:S.mv,own:S.own,pct:S.pct}:null};
 function applyTheme(d){document.documentElement.setAttribute("data-theme",d?"dark":"light");var t=d?"☀ Claro":"🌙 Escuro";$("theme").textContent=t;var m=$("mth");if(m)m.textContent=t;document.querySelectorAll(".thm-b").forEach(function(b){b.textContent=t})}
 $("theme").onclick=function(){applyTheme(document.documentElement.getAttribute("data-theme")!=="dark")};
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".thm-b");if(b)$("theme").click()});
@@ -3212,6 +3215,7 @@ flushPend();
 })();
 </script>
 <style>
+#tcard .tw{font-weight:700;color:#ffd54a;animation:tpulse 1.6s ease-in-out infinite}@keyframes tpulse{50%{opacity:.55}}
 #tspot{position:fixed;z-index:9000;pointer-events:none;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 0 3px #ffd54a,0 0 18px 4px rgba(255,213,74,.8);transition:all .25s;animation:tpul 1.4s ease-in-out infinite}
 @keyframes tpul{50%{box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 0 6px #ffd54a,0 0 28px 8px rgba(255,213,74,.9)}}
 #tarr{position:fixed;z-index:9001;pointer-events:none;font-size:2.4rem;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));animation:tbob .8s ease-in-out infinite alternate}
@@ -3229,13 +3233,32 @@ flushPend();
 function STEPS(){
  var f=window.__tutInfo?window.__tutInfo():{uw:"país",map:"europa",mapn:"o mapa"},uw=f.uw,br=f.map==="brasil",mu=f.map==="mundi";
  var art=br?"um":"um",cap=br?"a capital do estado":"a capital";
+ var L="pt";try{L=window.getLang?window.getLang():"pt"}catch(e){}
+ if(L==="en"||L==="es"){
+  var en=L==="en",MN={en:{"o mundo inteiro":"the whole world","a África inteira":"all of Africa","as Américas inteiras":"the whole of the Americas","a Ásia e Oceania inteiras":"all of Asia and Oceania","o Brasil inteiro":"all of Brazil","a Europa inteira":"all of Europe","o mapa":"the map"},es:{"o mundo inteiro":"todo el mundo","a África inteira":"toda África","as Américas inteiras":"las Américas enteras","a Ásia e Oceania inteiras":"toda Asia y Oceanía","o Brasil inteiro":"todo Brasil","a Europa inteira":"toda Europa","o mapa":"el mapa"}}[L],
+  w=en?(br?"state":"country"):(br?"estado":"país"),mn=MN[f.mapn]||f.mapn;
+  return en?[
+ {t:"1. Choose a "+w,x:"Tap the "+w+" you want to command on the map"+(mu?" (tip: start with a small "+w+" with weak neighbors)":"")+". You can zoom with + and −. The game starts right after.",sel:1,act:1},
+ {t:"2. Move your troops",x:"Tap one of your regions, choose 🚩 Send troops… and then the destination. Here you set how much to send (25% to 100%). To attack, declare war on a neighbor and tap one of its regions that borders yours.",sel:"#pct",act:1},
+ {t:"3. Capture capitals",x:"Each "+w+" has its own capital marked with ★. Whoever loses "+(br?"the state capital":"the capital")+" can barely attack and surrenders in about 30 days — the counter (5/30) appears below the ★. Protect yours and take your enemies'.",c:1},
+ {t:"4. Improve your "+w,x:"From day 60 on, tap your capital ★ to fortify, create guerrillas and build navy ⚓ or air force ✈. Use ⏸ Pause and the 1x–3x speed to control the pace.",sel:"#hud"},
+ {t:"5. Defeat your opponents",x:"Conquer regions and capitals until you dominate "+mn+". The Ranking shows how many capitals each one controls. To review this guide, tap 🎓 Guide.",sel:"#rk"}]:[
+ {t:"1. Elige un "+w,x:"Toca en el mapa el "+w+" que quieres dirigir"+(mu?" (consejo: empieza por un "+w+" pequeño y con vecinos débiles)":"")+". Puedes hacer zoom con + y −. La partida empieza enseguida.",sel:1,act:1},
+ {t:"2. Mueve tus tropas",x:"Toca una región tuya, elige 🚩 Enviar tropas… y luego el destino. Aquí defines cuánto enviar (25% a 100%). Para atacar, declara la guerra a un vecino y toca una región suya que limite con las tuyas.",sel:"#pct",act:1},
+ {t:"3. Captura capitales",x:"Cada "+w+" tiene capital propia, marcada con ★. Quien pierde su capital casi no puede atacar y capitula en unos 30 días: el contador (5/30) aparece debajo de la ★. Protege la tuya y toma las de tus enemigos.",c:1},
+ {t:"4. Mejora tu "+w,x:"A partir del día 60, toca tu capital ★ para fortificar, crear guerrilla y construir marina ⚓ o aviación ✈. Usa ⏸ Pausar y la velocidad 1x–3x para controlar el ritmo.",sel:"#hud"},
+ {t:"5. Vence a tus rivales",x:"Conquista regiones y capitales hasta dominar "+mn+". El Ranking muestra cuántas capitales controla cada uno. Para repasar esta guía, toca 🎓 Guía.",sel:"#rk"}]}
  return [
- {t:"1. Escolha um "+uw,x:"Toque no mapa no "+uw+" que você quer comandar"+(mu?" (dica: comece por um "+uw+" pequeno e com vizinhos fracos)":"")+". Dá para dar zoom com + e −. A partida começa logo em seguida.",sel:1},
- {t:"2. Mova suas tropas",x:"Toque numa região sua, escolha 🚩 Enviar tropas… e depois o destino. Aqui você define quanto enviar (25% a 100%). Para atacar, declare guerra a um vizinho e toque numa região dele que faça fronteira com as suas.",sel:"#pct"},
+ {t:"1. Escolha um "+uw,x:"Toque no mapa no "+uw+" que você quer comandar"+(mu?" (dica: comece por um "+uw+" pequeno e com vizinhos fracos)":"")+". Dá para dar zoom com + e −. A partida começa logo em seguida.",sel:1,act:1},
+ {t:"2. Mova suas tropas",x:"Toque numa região sua, escolha 🚩 Enviar tropas… e depois o destino. Aqui você define quanto enviar (25% a 100%). Para atacar, declare guerra a um vizinho e toque numa região dele que faça fronteira com as suas.",sel:"#pct",act:1},
  {t:"3. Capture capitais",x:"Cada "+uw+" tem uma capital marcada com ★. Quem perde "+cap+" quase não consegue atacar e capitula em cerca de 30 dias — o contador (5/30) aparece abaixo da ★. Proteja a sua e tome a dos inimigos.",c:1},
  {t:"4. Melhore seu "+uw,x:"Do dia 60 em diante, toque na sua capital ★ para fortificar, criar guerrilha e construir marinha ⚓ ou aviação ✈. Use ⏸ Pausar e a velocidade 1x–3x para controlar o ritmo.",sel:"#hud"},
  {t:"5. Vença seus adversários",x:"Conquiste regiões e capitais até dominar "+f.mapn+". O Ranking mostra quantas capitais cada um controla. Para rever este guia, toque em 🎓 Guia.",sel:"#rk"}]}
-var i=-1,sp,ar,cd,iv,ST=[];
+var i=-1,sp,ar,cd,iv,ST=[],cursub=-1;
+var SUBS=[{x:"Toque numa região SUA no mapa para selecioná-la.",bot:1},{x:"Agora toque em 🚩 Enviar tropas… no painel de ações.",sel:"button[data-a='mv']"},{x:"Escolha quanto enviar: toque em 25%, 50%, 75% ou 100%.",sel:"#pct"},{x:"Agora toque no destino no mapa: uma região sua ou uma inimiga vizinha.",bot:1}];
+var pct0=null,pctDone=false;
+function sub2(){var s=window.__tutState&&window.__tutState();if(!s)return 0;if(pct0===null)pct0=s.pct;if(s.pct!==pct0)pctDone=true;var own=s.selR>=0&&s.own&&s.own[s.selR]===s.me;return own?(s.mv>=0?(pctDone?3:2):1):0}
+window.__tutSent=function(){if(i===1)setTimeout(function(){if(i===1)go(2)},350)};
 function $(q){return document.querySelector(q)}
 function vis(e){if(!e)return null;var r=e.getBoundingClientRect();return r.width>2&&r.height>2&&e.offsetParent!==null?r:null}
 function off(v){try{if(v)localStorage.setItem("tutOff","1");else localStorage.removeItem("tutOff")}catch(e){}}
@@ -3243,10 +3266,12 @@ function isOff(){try{return localStorage.getItem("tutOff")==="1"}catch(e){return
 function end(done){clearInterval(iv);[sp,ar,cd].forEach(function(e){e&&e.remove()});sp=ar=cd=null;i=-1;}
 function place(){
   if(i<0)return;var st=ST[i],inGame=!$("#hud").hidden;
-  if(!st.sel||st.sel===1){if(st.sel===1){if(inGame){go(i+1);return}if(!$("#menu").hidden){end(false);return}}}
+  if(i>=1&&!inGame){end(false);return}
+  if(i===1&&inGame){var sb=sub2();if(sb!==cursub){cursub=sb;cd.querySelector(".tx").textContent=SUBS[sb].x}st=Object.assign({},st,{sel:SUBS[sb].sel,bot:SUBS[sb].bot,c:0})}
+  if(!st.sel||st.sel===1){if(st.sel===1){if(inGame){var ts=window.__tutState&&window.__tutState();if(!ts||ts.me>=0){go(i+1);return}}if(!$("#menu").hidden){end(false);return}}}
   else if(!inGame){return}
   var r=st.sel===1?null:vis($(st.sel)),W=innerWidth,H=innerHeight,cw=cd.offsetWidth,ch=cd.offsetHeight,x,y;
-  if(st.c||!r){sp.style.display="none";ar.style.display="none";cd.style.left=Math.max(12,(W-cw)/2)+"px";cd.style.top=st.sel===1?Math.max(12,H-ch-24)+"px":Math.max(12,H*.55-ch/2)+"px";return}
+  if(st.c||!r){sp.style.display="none";ar.style.display="none";cd.style.left=Math.max(12,(W-cw)/2)+"px";cd.style.top=(st.sel===1||st.bot)?Math.max(12,H-ch-24)+"px":Math.max(12,H*.55-ch/2)+"px";return}
   sp.style.display=ar.style.display="";
   sp.style.left=r.left-6+"px";sp.style.top=r.top-6+"px";sp.style.width=r.width+12+"px";sp.style.height=r.height+12+"px";
   var below=r.bottom+ch+70<H;
@@ -3261,9 +3286,9 @@ function go(n){
   i=n;var st=ST[n];
   if(!sp){sp=document.createElement("div");sp.id="tspot";ar=document.createElement("div");ar.id="tarr";cd=document.createElement("div");cd.id="tcard";
     document.body.appendChild(sp);document.body.appendChild(ar);document.body.appendChild(cd);iv=setInterval(place,250);addEventListener("resize",place)}
-  cd.innerHTML="<b class='tt'></b><div class='tx'></div><div class='tf'><span>"+(n+1)+" de "+ST.length+"</span><button type='button' class='tk'>Pular</button><button type='button' class='tn'>"+(n===ST.length-1?"Entendi":"Próximo ›")+"</button></div>"+(n===ST.length-1?"<div class='tf'><button type='button' class='to' style='width:100%'>🚫 Desativar tutoriais para jogos futuros</button></div>":"");
+  cd.innerHTML="<b class='tt'></b><div class='tx'></div><div class='tf'><span>"+(n+1)+" de "+ST.length+"</span>"+(st.act?"<span class='tw'>⏳ Faça a ação para continuar</span>":"<button type='button' class='tn'>"+(n===ST.length-1?"Entendi":"Próximo ›")+"</button>")+"</div>"+(n===ST.length-1?"<div class='tf'><button type='button' class='to' style='width:100%'>🚫 Desativar tutoriais para jogos futuros</button></div>":"");
   cd.querySelector(".tt").textContent=st.t;cd.querySelector(".tx").textContent=st.x;
-  cd.querySelector(".tk").onclick=function(){end(true)};cd.querySelector(".tn").onclick=function(){go(i+1)};var to=cd.querySelector(".to");if(to)to.onclick=function(){off(1);end(true);var m=document.createElement("div");m.textContent="Tutoriais desativados. Você pode reativá-los em Configurações da conta ou no botão 🎓 Guia.";m.style.cssText="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9002;background:#12293b;color:#fff;padding:10px 16px;border-radius:10px;border:1px solid #ffd54a;font:14px system-ui;max-width:90vw";document.body.appendChild(m);setTimeout(function(){m.remove()},4000)};
+  cursub=-1;if(n===1){pct0=null;pctDone=false}var tn=cd.querySelector(".tn");if(tn)tn.onclick=function(){go(i+1)};var to=cd.querySelector(".to");if(to)to.onclick=function(){off(1);end(true);var m=document.createElement("div");m.textContent="Tutoriais desativados. Você pode reativá-los em Configurações da conta ou no botão 🎓 Guia.";m.style.cssText="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9002;background:#12293b;color:#fff;padding:10px 16px;border-radius:10px;border:1px solid #ffd54a;font:14px system-ui;max-width:90vw";document.body.appendChild(m);setTimeout(function(){m.remove()},4000)};
   place();
 }
 window.startTutorial=function(){end(false);go($("#hud").hidden?0:1)};
@@ -3450,7 +3475,7 @@ var T=[
 [". O Ranking mostra quantas capitais cada um controla. Para rever este guia, toque em 🎓 Guia.",". The Ranking shows how many capitals each one controls. To see this guide again, tap 🎓 Guide.",". El Ranking muestra cuántas capitales controla cada uno. Para ver esta guía de nuevo, toca 🎓 Guía."],
 ["🚫 Desativar tutoriais para jogos futuros","🚫 Turn off tutorials for future games","🚫 Desactivar tutoriales para partidas futuras"],
 ["Tutoriais desativados. Você pode reativá-los em Configurações da conta ou no botão 🎓 Guia.","Tutorials turned off. You can re-enable them in Account settings or with the 🎓 Guide button.","Tutoriales desactivados. Puedes reactivarlos en Configuración de la cuenta o con el botón 🎓 Guía."],
-["Convidado","Guest","Invitado"],["Você","You","Tú"],["milhões","million","millones"],["Pular","Skip","Omitir"],["Próximo ›","Next ›","Siguiente ›"],["Entendi","Got it","Entendido"],[" de 5"," of 5"," de 5"],["Guia","Guide","Guía"],
+["Convidado","Guest","Invitado"],["Você","You","Tú"],["milhões","million","millones"],["Pular","Skip","Omitir"],["Toque numa região SUA no mapa para selecioná-la.","Tap one of YOUR regions on the map to select it.","Toca una región TUYA en el mapa para seleccionarla."],["Agora toque em 🚩 Enviar tropas… no painel de ações.","Now tap 🚩 Send troops… in the action panel.","Ahora toca 🚩 Enviar tropas… en el panel de acciones."],["Toque no destino no mapa: uma região sua ou uma inimiga vizinha. Antes, se quiser, ajuste quanto enviar (25% a 100%).","Tap the destination on the map: one of your regions or a neighboring enemy region. Before that, you can adjust how much to send (25% to 100%).","Toca el destino en el mapa: una región tuya o una enemiga vecina. Antes, si quieres, ajusta cuánto enviar (25% a 100%)."],["Escolha quanto enviar: toque em 25%, 50%, 75% ou 100%.","Choose how much to send: tap 25%, 50%, 75% or 100%.","Elige cuánto enviar: toca 25%, 50%, 75% o 100%."],["Agora toque no destino no mapa: uma região sua ou uma inimiga vizinha.","Now tap the destination on the map: one of your regions or a neighboring enemy region.","Ahora toca el destino en el mapa: una región tuya o una enemiga vecina."],["⏳ Faça a ação para continuar","⏳ Do the action to continue","⏳ Haz la acción para continuar"],["Próximo ›","Next ›","Siguiente ›"],["Entendi","Got it","Entendido"],[" de 5"," of 5"," de 5"],["Guia","Guide","Guía"],
 ["Para rever","To review","Para revisar"],
 ["dias","days","días"],["dia","day","día"],["regiões","regions","regiones"],
 /* extra */
@@ -3594,7 +3619,7 @@ var T=[
 ["Não consegui reconectar à partida.","Couldn't reconnect to the match.","No pude reconectarme a la partida."],
 ["Perdi a conexão com a sala.","Lost the connection to the room.","Perdí la conexión con la sala."],
 [" (você)"," (you)"," (tú)"],
-["Escolhido por ","Chosen by ","Elegido por "],
+["Escolhido por ","Chosen by ","Elegido por "],["Reviver: desligado","Revive: off","Revivir: desactivado"],["Reviver: ligado","Revive: on","Revivir: activado"],["Vaga aberta","Open slot","Plaza libre"],["escolhendo país…","choosing a country…","eligiendo país…"],["escolhendo","choosing","eligiendo"],["Expulsar da sala","Kick from the room","Expulsar de la sala"],[" (em breve)"," (coming soon)"," (próximamente)"],["Jogador","Player","Jugador"],
 ["Todos precisam escolher um país antes de começar.","Everyone must choose a country before starting.","Todos deben elegir un país antes de empezar."],
 ["Voltando para a sala ","Returning to room ","Volviendo a la sala "],
 ["Sem internet para voltar à sala. Tente de novo.","No internet to return to the room. Try again.","Sin internet para volver a la sala. Inténtalo de nuevo."],
